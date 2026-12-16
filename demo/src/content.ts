@@ -106,6 +106,15 @@ export const propRows: { name: string, type: string, def: string, desc: Record<L
     },
   },
   {
+    name: 'lazy',
+    type: 'boolean',
+    def: 'false',
+    desc: {
+      en: 'Defer loading the SDK until the first open() or preload() call.',
+      ko: 'open() 또는 preload()를 처음 호출할 때까지 SDK 로딩을 미룹니다.',
+    },
+  },
+  {
     name: 'hideDefaultButtons',
     type: 'boolean',
     def: 'false',
@@ -158,7 +167,7 @@ export const copy: Record<Lang, {
     installTitle: 'Installation',
     quickStartTitle: 'Quick start',
     playgroundTitle: 'Live playground',
-    playgroundIntro: 'Try the custom trigger to fill a delivery address, or edit the search term in the headless hook example and open a popup.',
+    playgroundIntro: 'The inline example waits until you open it to load the SDK. Try the custom trigger for checkout, or focus the hook’s search field to load the SDK before opening a popup.',
     apiTitle: 'API reference',
     apiIntro: 'Use postcodeOptions for the widget settings and openOptions for the initial search and popup behavior.',
     migrationTitle: 'Migrating from 1.x',
@@ -171,7 +180,7 @@ export const copy: Record<Lang, {
     installTitle: '설치',
     quickStartTitle: '빠른 시작',
     playgroundTitle: '라이브 플레이그라운드',
-    playgroundIntro: '커스텀 트리거 탭에서 배송지를 입력하거나 헤드리스 훅 탭에서 검색어를 바꿔 팝업을 열어 보세요.',
+    playgroundIntro: '인라인 예제는 처음 열 때 SDK를 불러옵니다. 커스텀 트리거로 배송지를 입력하거나 헤드리스 훅의 검색창에 포커스를 두고 SDK를 미리 불러오세요.',
     apiTitle: 'API 레퍼런스',
     apiIntro: 'postcodeOptions로 위젯을 설정하고 openOptions로 초기 검색어와 팝업 동작을 지정하세요.',
     migrationTitle: '1.x에서 마이그레이션',

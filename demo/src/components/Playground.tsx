@@ -11,7 +11,7 @@ const TABS = ['embed', 'popup', 'theme', 'ref', 'hook'] as const
 type Tab = typeof TABS[number]
 
 const TAB_LABELS: Record<Tab, Record<Lang, string>> = {
-  embed: { en: 'Embed (default)', ko: '인라인 삽입 (기본)' },
+  embed: { en: 'Lazy embed', ko: '인라인 지연 로딩' },
   popup: { en: 'Popup mode', ko: '팝업 모드' },
   theme: { en: 'Custom theme', ko: '커스텀 테마' },
   ref: { en: 'Custom trigger (ref)', ko: '커스텀 트리거 (ref)' },
@@ -25,7 +25,8 @@ const THEME_OPTIONS = {
 }
 
 const CODE: Record<Tab, string> = {
-  embed: addressExample(),
+  embed: addressExample(`
+      lazy`),
   popup: addressExample(`
       mode="popup"
       openOptions={{ autoClose: true }}`),
@@ -73,6 +74,7 @@ function WidgetExample({ tab, lang }: { tab: Tab, lang: Lang }) {
           callback: () => setSdk('ready'),
           onError: () => setSdk('failed'),
         }}
+        lazy={tab === 'embed'}
         mode={tab === 'popup' ? 'popup' : 'embed'}
         openOptions={tab === 'popup' ? { autoClose: true } : undefined}
         postcodeOptions={tab === 'theme' ? THEME_OPTIONS : undefined}
@@ -81,7 +83,11 @@ function WidgetExample({ tab, lang }: { tab: Tab, lang: Lang }) {
 
       <div className="result-box" aria-live="polite">
         {sdk === 'loading' && (
-          <p className="result-empty">{lang === 'en' ? 'Loading Kakao Postcode…' : '카카오 우편번호 서비스 로딩 중…'}</p>
+          <p className="result-empty">
+            {tab === 'embed'
+              ? (lang === 'en' ? 'The first open loads Kakao Postcode.' : '처음 열 때 카카오 우편번호 서비스를 불러옵니다.')
+              : (lang === 'en' ? 'Loading Kakao Postcode…' : '카카오 우편번호 서비스 로딩 중…')}
+          </p>
         )}
         {sdk === 'failed' && (
           <p>{lang === 'en'

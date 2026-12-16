@@ -5,7 +5,8 @@ export default function HookSearch({ lang = 'ko' }: { lang?: 'ko' | 'en' }) {
   const ko = lang === 'ko'
   const [query, setQuery] = useState('판교역로 166')
   const [result, setResult] = useState('')
-  const { open, isReady, isLoading, error, retry } = useKakaoPostcode({
+  const { open, preload, isReady, isLoading, error, retry } = useKakaoPostcode({
+    lazy: true,
     scriptOptions: { removeScript: false },
     onChange(data) {
       const selected = data.userSelectedType === 'J' ? data.jibunAddress : data.roadAddress
@@ -18,10 +19,14 @@ export default function HookSearch({ lang = 'ko' }: { lang?: 'ko' | 'en' }) {
       <div className="postcode-row">
         <label>
           {ko ? '검색어' : 'Search term'}
-          <input value={query} onChange={event => setQuery(event.target.value)} />
+          <input value={query} onFocus={() => preload()} onChange={event => setQuery(event.target.value)} />
         </label>
-        <button type="submit" disabled={!isReady} onClick={() => open({ q: query.trim() })}>
-          {ko ? '팝업 열기' : 'Open popup'}
+        <button
+          type="submit"
+          disabled={isLoading || !!error}
+          onClick={() => isReady ? open({ q: query.trim() }) : preload()}
+        >
+          {isReady ? (ko ? '팝업 열기' : 'Open popup') : (ko ? '검색 준비' : 'Load search')}
         </button>
       </div>
       {isLoading && <p role="status">{ko ? '불러오는 중…' : 'Loading…'}</p>}
