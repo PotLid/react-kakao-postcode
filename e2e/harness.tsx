@@ -78,12 +78,23 @@ function CallbacksScenario() {
     )
 }
 
-function ScriptLifecycleScenario() {
-    const [mounted, setMounted] = useState(true)
+function SessionScenario() {
+    const [mode, setMode] = useState<'embed' | 'popup'>('embed')
+    const [revision, setRevision] = useState(1)
+    const [result, setResult] = useState('')
+    const handle = useRef<ReactKakaoPostcodeHandle>(null)
     return (
-        <section data-testid="scenario-script">
-            <button data-testid="scenario-script-toggle" onClick={() => setMounted((m) => !m)}>toggle</button>
-            {mounted && <ReactKakaoPostcode scriptId="e2e-script" onChange={() => undefined} />}
+        <section data-testid="session">
+            <ReactKakaoPostcode
+                ref={handle}
+                mode={mode}
+                onChange={data => setResult(revision + '-' + data.zonecode)}
+                openOptions={{ autoClose: false }}
+            />
+            <button onClick={() => setMode(mode === 'embed' ? 'popup' : 'embed')}>switch</button>
+            <button onClick={() => setRevision(revision + 1)}>update</button>
+            <button onClick={() => { handle.current?.open(); handle.current?.open() }}>twice</button>
+            <output>{result}</output>
         </section>
     )
 }
@@ -96,7 +107,7 @@ function App() {
             <CustomRefScenario />
             <OptionsScenario />
             <CallbacksScenario />
-            <ScriptLifecycleScenario />
+            <SessionScenario />
         </React.Fragment>
     )
 }

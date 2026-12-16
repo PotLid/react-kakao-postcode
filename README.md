@@ -1,205 +1,161 @@
-# React-Kakao-Postcode
+# React Kakao Postcode
 
-A React wrapper around the Daum/Kakao Postcode widget for searching Korean addresses and postal codes.
+[![npm version](https://img.shields.io/npm/v/react-kakao-postcode?color=15776a)](https://www.npmjs.com/package/react-kakao-postcode)
+[![Monthly downloads](https://img.shields.io/npm/dm/react-kakao-postcode)](https://www.npmjs.com/package/react-kakao-postcode)
+[![CI](https://github.com/PotLid/react-kakao-postcode/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/PotLid/react-kakao-postcode/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/github/license/PotLid/react-kakao-postcode)](https://github.com/PotLid/react-kakao-postcode/blob/master/LICENSE)
 
-**[Live demo & full docs →](https://potlid.github.io/react-kakao-postcode/)**
+Search Korean addresses and postal codes in a React form. Embed the Kakao Postcode widget inline or open it in a popup.
 
-### Installation
+[Live demo and API reference](https://potlid.github.io/react-kakao-postcode/) · [한국어 문서](#한국어-문서) · [Kakao guide](https://postcode.map.kakao.com/guide)
 
-React-Kakao-Postcode requires React >=16.8.0 (hooks support) and React-Dom >=16.8.0
-
-```sh
-$ npm install react-kakao-postcode
-```
-
-Or for those who use Yarn instead of npm
+## Install
 
 ```sh
-$ yarn add react-kakao-postcode
+npm install react-kakao-postcode
 ```
 
-#### Original API (Daum/Kakao Postcode API)
+Requires React and React DOM 16.8 or later. Includes TypeScript declarations, ES modules and CommonJS. The component loads the external Kakao SDK in the browser after mounting. Server rendering does not require a DOM.
 
-This component is a full wrapper around every option, callback, and method documented at [postcode.map.kakao.com/guide#usage](https://postcode.map.kakao.com/guide#usage) — anything the raw `daum.Postcode` script supports, this component supports.
+## Show the selected address
 
-#### ReactKakaoPostcode React Component
+```tsx
+import { useState } from 'react'
+import ReactKakaoPostcode from 'react-kakao-postcode'
 
-```jsx
-import ReactKakaoPostcode from 'react-kakao-postcode';
+export default function AddressField() {
+  const [address, setAddress] = useState('')
 
-<ReactKakaoPostcode
-  className="postcode-wrap"
-  onChange={(data) => console.log(data)}
-/>
+  return (
+    <>
+      <ReactKakaoPostcode
+        onChange={data => setAddress(`[${data.zonecode}] ${data.address}`)}
+      />
+      <output>{address}</output>
+    </>
+  )
+}
 ```
 
-Clicking the rendered "open" button embeds the postcode search widget; selecting an address calls `onChange` with the full result and closes the widget. A "close" button is also rendered to dismiss it manually.
+The **open** button waits for the SDK to load. Selecting a result calls `onChange` and normally closes the widget. Set `openOptions={{ autoClose: false }}` to allow repeated selections.
 
-##### Popup mode
+### Popup mode
 
-```jsx
+```tsx
 <ReactKakaoPostcode
   mode="popup"
-  onChange={(data) => console.log(data)}
-  openOptions={{ autoClose: true }}
+  openOptions={{ q: '판교역로', popupTitle: '주소 검색' }}
+  postcodeOptions={{ theme: { searchBgColor: '#0B65C8' } }}
+  onChange={data => setAddress(data.roadAddress || data.address)}
 />
 ```
 
-In `mode="popup"` the widget opens in a real popup window (`daum.Postcode#open`) instead of embedding inline; only the "open" button is rendered.
+### Custom trigger and load errors
 
-##### Passing through Postcode constructor options
+```tsx
+import { useRef, useState } from 'react'
+import ReactKakaoPostcode, { type ReactKakaoPostcodeHandle } from 'react-kakao-postcode'
 
-Any option from the original API — sizing, theme, guide behavior, etc. — can be passed via `postcodeOptions`:
+export default function AddressSearch() {
+  const ref = useRef<ReactKakaoPostcodeHandle>(null)
+  const [ready, setReady] = useState(false)
+  const [message, setMessage] = useState('')
 
-```jsx
-<ReactKakaoPostcode
-  onChange={(data) => console.log(data)}
-  postcodeOptions={{
-    animation: true,
-    autoMappingRoad: false,
-    theme: { bgColor: '#FFFFFF', searchBgColor: '#0B65C8' },
-  }}
-/>
+  return (
+    <>
+      <button type="button" disabled={!ready} onClick={() => ref.current?.open()}>
+        Search address
+      </button>
+      <button type="button" onClick={() => ref.current?.close()}>Close</button>
+      <ReactKakaoPostcode
+        ref={ref}
+        hideDefaultButtons
+        scriptOptions={{
+          callback: () => setReady(true),
+          onError: () => setMessage('Address search is unavailable. Please reload.'),
+        }}
+        onChange={data => setMessage(data.address)}
+      />
+      <output>{message}</output>
+    </>
+  )
+}
 ```
 
-##### Imperative open/close (custom trigger UI)
+Wait for `scriptOptions.callback` before calling `open()` from a custom trigger. For popups, call it directly from a user gesture. `close()` dismisses an inline embed only. Kakao manages popup windows.
 
-Pass `hideDefaultButtons` to render your own trigger UI, and drive the widget through a ref:
+## Props
 
-```jsx
-const ref = useRef(null);
+| Prop | Behavior |
+| --- | --- |
+| `onChange` | Required. Receives the selected `PostcodeCompleteData`, including `zonecode`, `address`, `roadAddress` and `jibunAddress`. |
+| `mode` | `'embed'` by default, or `'popup'`. |
+| `postcodeOptions` | [Constructor settings](https://postcode.map.kakao.com/guide#attributes) including size, theme, `showHNameGuide` and `showHNameGuideDetail`. Embeds default to 100% width and height with animation enabled. |
+| `openOptions` | `q` and `autoClose` for both modes. `left`, `top`, `popupTitle` and `popupKey` apply to popups. |
+| `onClose` | Forwards Kakao’s `FORCE_CLOSE` or `COMPLETE_CLOSE`. Manually hiding an embed does not emit an SDK event. |
+| `onResize` | Receives `{ width, height }` when the embed resizes. |
+| `onSearch` | Receives `{ q, count }` after a search. |
+| `scriptId` | ID for the injected script. Defaults to `kakao-script`. |
+| `scriptOptions` | Optional `callback()` when ready, `onError(error)` on load failure and `removeScript` (default `true`). |
+| `className` | CSS class on the outer div. |
+| `hideDefaultButtons` | Set to `true` to supply your own controls. Defaults to `false`. |
 
-<ReactKakaoPostcode ref={ref} hideDefaultButtons onChange={(data) => console.log(data)} />
-<button onClick={() => ref.current.open()}>주소 검색</button>
-```
+### SDK lifecycle
 
-#### Props
-
-| Prop                 | Type                                    | Default                  | Description                                                                 |
-| -------------------- | ---------------------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
-| `className`          | `string`                                | `undefined`               | Class applied to the wrapping element                                       |
-| `onChange`           | `(data: PostcodeCompleteData) => void`  | —                          | Called with the selected address data (`oncomplete`)                        |
-| `onClose`            | `(state: 'FORCE_CLOSE' \| 'COMPLETE_CLOSE') => void` | `undefined`   | Forwards the Postcode `onclose` callback                                    |
-| `onResize`           | `(size: { width: number, height: number }) => void` | `undefined`   | Forwards the Postcode `onresize` callback                                   |
-| `onSearch`           | `(data: { q: string, count: number }) => void` | `undefined`         | Forwards the Postcode `onsearch` callback                                   |
-| `scriptId`           | `string`                                | `'kakao-script'`          | DOM id used for the injected postcode `<script>` tag                        |
-| `scriptOptions`      | `{ callback?: Function, removeScript: boolean }` | `{ removeScript: true }` | `removeScript` unmounts the script tag on unmount; `callback` runs once the script loads |
-| `postcodeOptions`    | `PostcodeOptions` (see below)           | `{}`                       | Passed straight through to `new daum.Postcode({...})` (width, height, theme, `autoMapping*`, `shorthand`, etc.) |
-| `openOptions`        | `{ q?, autoClose?, left?, top?, popupTitle?, popupKey? }` | `{}`     | Passed to `.embed()` / `.open()` when the widget is opened                  |
-| `mode`               | `'embed' \| 'popup'`                    | `'embed'`                  | `'embed'` inlines the widget in the page; `'popup'` opens it as a popup window |
-| `hideDefaultButtons` | `boolean`                               | `false`                    | Hides the built-in open/close buttons for a fully custom trigger UI (use with a `ref`) |
-
-A `ref` on `<ReactKakaoPostcode>` exposes `{ open(), close() }` so the widget can be triggered from anywhere, not just the built-in buttons.
-
-`PostcodeOptions` mirrors every non-callback constructor option from the original API: `width`, `height`, `minWidth`, `animation`, `focusInput`, `autoMapping`, `autoMappingRoad`, `autoMappingJibun`, `shorthand`, `pleaseReadGuide`, `pleaseReadGuideTimer`, `maxSuggestItems`, `showMoreHName`, `hideMapBtn`, `hideEngBtn`, `alwaysShowEngAddr`, `submitMode`, `useBannerLink`, `theme`.
-
-> **Migrating from 1.x:** the script-loader config prop was renamed from `options` to `scriptOptions` (it was easily confused with the new `postcodeOptions`). If you were passing `options={{ removeScript: false }}`, use `scriptOptions={{ removeScript: false }}` instead.
-
-### Todos
-
- - Migrate off `rollup-plugin-typescript2` so the build can move to TypeScript's newer native compiler (TS 7+) once the plugin ecosystem catches up — it currently breaks on TS 7's compiler API, so TypeScript is pinned to the 5.x line
-
-License
-----
-
-MIT ©PotLid
-
----
+The component supports `kakao.Postcode` and falls back to `daum.Postcode`. Widgets share a pending SDK request and leave host-provided scripts in place. By default the last widget to unmount removes the tag the library created. Set `removeScript: false` to keep that tag across mounts. A failed library-owned request can be retried by remounting the component. When upgrading from 1.x, rename the old `options` prop to `scriptOptions`.
 
 ## 한국어 문서
 
-Daum/Kakao 우편번호(주소 검색) 위젯을 감싼 React 컴포넌트입니다. [postcode.map.kakao.com/guide#usage](https://postcode.map.kakao.com/guide#usage)에 문서화된 옵션·콜백·메서드를 빠짐없이 지원합니다.
+React에서 카카오 우편번호 서비스를 이용해 한국 주소와 우편번호를 검색할 수 있습니다. React와 React DOM 16.8 이상이 필요합니다.
 
-**[라이브 데모 및 전체 문서 →](https://potlid.github.io/react-kakao-postcode/)**
-
-### 설치
-
-React >=16.8.0 (Hooks 지원 버전), React-DOM >=16.8.0 이 필요합니다.
+[라이브 데모 및 API 문서](https://potlid.github.io/react-kakao-postcode/)에서 **KO**를 선택하면 한국어 예제와 속성 설명을 볼 수 있습니다.
 
 ```sh
-$ npm install react-kakao-postcode
-```
-
-또는 Yarn 사용 시:
-
-```sh
-$ yarn add react-kakao-postcode
+npm install react-kakao-postcode
 ```
 
 ### 기본 사용법
 
-```jsx
-import ReactKakaoPostcode from 'react-kakao-postcode';
+```tsx
+import { useState } from 'react'
+import ReactKakaoPostcode from 'react-kakao-postcode'
 
-<ReactKakaoPostcode
-  className="postcode-wrap"
-  onChange={(data) => console.log(data)}
-/>
+export default function AddressField() {
+  const [address, setAddress] = useState('')
+
+  return (
+    <>
+      <ReactKakaoPostcode
+        onChange={data => setAddress(`[${data.zonecode}] ${data.address}`)}
+      />
+      <output>{address}</output>
+    </>
+  )
+}
 ```
 
-"open" 버튼을 누르면 우편번호 검색 위젯이 인라인으로 삽입(embed)되고, 주소를 선택하면 `onChange`가 선택된 주소 전체 데이터와 함께 호출되며 위젯은 자동으로 닫힙니다. 수동으로 닫을 수 있는 "close" 버튼도 함께 렌더링됩니다.
+### 주요 속성
 
-### 팝업 모드
+| 속성 | 설명 |
+| --- | --- |
+| `onChange` | 주소를 선택하면 우편번호(`zonecode`), 주소(`address`), 도로명 주소(`roadAddress`), 지번 주소(`jibunAddress`) 등이 담긴 객체를 받습니다. 필수 속성입니다. |
+| `mode` | 기본값은 페이지 안에 표시하는 `'embed'`입니다. 새 창으로 열려면 `'popup'`을 사용하세요. |
+| `postcodeOptions` | 크기, 테마, `showHNameGuide`, `showHNameGuideDetail` 등 [생성자 옵션](https://postcode.map.kakao.com/guide#attributes)을 설정합니다. |
+| `openOptions` | `q`로 초기 검색어를 지정합니다. `autoClose: false`로 설정하면 여러 번 선택할 수 있습니다. `left`, `top`, `popupTitle`, `popupKey`는 팝업 전용입니다. |
+| `onClose` | 카카오 SDK의 `FORCE_CLOSE` 또는 `COMPLETE_CLOSE` 이벤트를 전달합니다. 인라인 위젯을 직접 닫을 때는 호출되지 않습니다. |
+| `onResize` / `onSearch` | 인라인 크기가 바뀌면 `{ width, height }`를, 검색 후에는 `{ q, count }`를 전달합니다. |
+| `scriptId` | 삽입할 스크립트의 ID입니다. 기본값은 `kakao-script`입니다. |
+| `scriptOptions` | 로드가 끝나면 `callback()`이, 실패하면 `onError(error)`가 호출됩니다. `removeScript`의 기본값은 `true`입니다. |
+| `className` / `hideDefaultButtons` | 바깥쪽 div에 클래스를 적용하거나 기본 버튼을 숨깁니다. |
 
-```jsx
-<ReactKakaoPostcode
-  mode="popup"
-  onChange={(data) => console.log(data)}
-  openOptions={{ autoClose: true }}
-/>
-```
+기본 버튼은 SDK가 준비되면 활성화됩니다. [직접 만든 버튼](#custom-trigger-and-load-errors)을 사용할 때는 `scriptOptions.callback`에서 준비 상태를 확인한 뒤 클릭 이벤트에서 `ref.current?.open()`을 호출하세요. `close()`는 인라인 위젯만 닫습니다.
 
-`mode="popup"`으로 설정하면 인라인 삽입 대신 실제 팝업 창(`daum.Postcode#open`)으로 위젯이 열리며, 이 경우 "open" 버튼만 렌더링됩니다.
+여러 컴포넌트가 SDK 로딩을 공유합니다. 페이지에서 직접 추가한 스크립트는 삭제하지 않습니다. `removeScript: false`로 설정하면 마지막 컴포넌트가 사라져도 스크립트가 유지됩니다. 라이브러리가 불러온 스크립트의 로딩이 실패하면 컴포넌트를 다시 마운트해 재시도할 수 있습니다.
 
-### Postcode 생성자 옵션 그대로 전달하기
+1.x에서 업그레이드할 때는 `options` 속성 이름을 `scriptOptions`로 바꿔 주세요.
 
-원본 API의 모든 옵션(크기, 테마, 안내 문구 동작 등)은 `postcodeOptions`로 그대로 전달할 수 있습니다:
+## Development
 
-```jsx
-<ReactKakaoPostcode
-  onChange={(data) => console.log(data)}
-  postcodeOptions={{
-    animation: true,
-    autoMappingRoad: false,
-    theme: { bgColor: '#FFFFFF', searchBgColor: '#0B65C8' },
-  }}
-/>
-```
+Use Node.js 24 for development. Run `npm ci`, `npm run build`, `node e2e/package.mjs`, `npx playwright install --only-shell chromium` and `npm run test:e2e`. For the demo, run `npm --prefix demo ci` and `npm run demo:dev`.
 
-### ref를 통한 직접 제어 (커스텀 트리거 UI)
-
-`hideDefaultButtons`를 지정하면 기본 버튼 없이 원하는 UI로 직접 트리거를 구성할 수 있으며, ref를 통해 위젯을 열고 닫을 수 있습니다:
-
-```jsx
-const ref = useRef(null);
-
-<ReactKakaoPostcode ref={ref} hideDefaultButtons onChange={(data) => console.log(data)} />
-<button onClick={() => ref.current.open()}>주소 검색</button>
-```
-
-### Props
-
-| Prop                  | 타입                                                        | 기본값                    | 설명                                                                        |
-| --------------------- | ----------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| `className`           | `string`                                                     | `undefined`                | 최상위 wrapping 엘리먼트에 적용되는 클래스명                                |
-| `onChange`            | `(data: PostcodeCompleteData) => void`                       | —                           | 주소 선택 시 호출됩니다 (원본 API의 `oncomplete`)                           |
-| `onClose`             | `(state: 'FORCE_CLOSE' \| 'COMPLETE_CLOSE') => void`         | `undefined`                 | 원본 API의 `onclose` 콜백을 그대로 전달합니다                               |
-| `onResize`            | `(size: { width: number, height: number }) => void`          | `undefined`                 | 원본 API의 `onresize` 콜백을 그대로 전달합니다                              |
-| `onSearch`            | `(data: { q: string, count: number }) => void`                | `undefined`                 | 원본 API의 `onsearch` 콜백을 그대로 전달합니다                              |
-| `scriptId`            | `string`                                                     | `'kakao-script'`           | 우편번호 서비스 `<script>` 태그에 부여되는 DOM id                            |
-| `scriptOptions`       | `{ callback?: Function, removeScript: boolean }`             | `{ removeScript: true }`   | `removeScript`는 언마운트 시 script 태그 제거 여부, `callback`은 스크립트 로드 완료 시 실행됩니다 |
-| `postcodeOptions`     | `PostcodeOptions` (아래 참고)                                 | `{}`                        | `new daum.Postcode({...})` 생성자에 그대로 전달됩니다 (`width`, `height`, `theme`, `autoMapping*`, `shorthand` 등) |
-| `openOptions`         | `{ q?, autoClose?, left?, top?, popupTitle?, popupKey? }`     | `{}`                        | 위젯이 열릴 때 `.embed()` / `.open()`에 전달됩니다                          |
-| `mode`                | `'embed' \| 'popup'`                                         | `'embed'`                   | `'embed'`는 페이지 내 인라인 삽입, `'popup'`은 팝업 창으로 엽니다            |
-| `hideDefaultButtons`  | `boolean`                                                    | `false`                      | 기본 open/close 버튼을 숨기고 완전히 커스텀한 트리거 UI를 구성할 때 사용합니다 (`ref`와 함께 사용) |
-
-`<ReactKakaoPostcode>`에 `ref`를 지정하면 `{ open(), close() }`가 노출되어 기본 버튼이 아니더라도 어디서든 위젯을 열고 닫을 수 있습니다.
-
-`PostcodeOptions`는 콜백을 제외한 원본 API의 모든 생성자 옵션을 그대로 반영합니다: `width`, `height`, `minWidth`, `animation`, `focusInput`, `autoMapping`, `autoMappingRoad`, `autoMappingJibun`, `shorthand`, `pleaseReadGuide`, `pleaseReadGuideTimer`, `maxSuggestItems`, `showMoreHName`, `hideMapBtn`, `hideEngBtn`, `alwaysShowEngAddr`, `submitMode`, `useBannerLink`, `theme`.
-
-> **1.x에서 마이그레이션:** 스크립트 로더 설정 prop 이름이 `options`에서 `scriptOptions`로 변경되었습니다 (새로 추가된 `postcodeOptions`와 이름이 헷갈릴 수 있어 분리했습니다). 기존에 `options={{ removeScript: false }}`처럼 사용하셨다면 `scriptOptions={{ removeScript: false }}`로 바꿔주세요.
-
-라이선스
-----
-
-MIT ©PotLid
+[MIT](https://github.com/PotLid/react-kakao-postcode/blob/master/LICENSE)

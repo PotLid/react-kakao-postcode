@@ -1,46 +1,62 @@
-import { useRef, useState } from 'react'
-import ReactKakaoPostcode, { PostcodeCompleteData, ReactKakaoPostcodeHandle } from 'react-kakao-postcode'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import ReactKakaoPostcode, { type PostcodeCompleteData, type ReactKakaoPostcodeHandle } from 'react-kakao-postcode'
 import CodeBlock from './CodeBlock'
-import type { Lang } from '../content'
+import { addressExample, type Lang } from '../content'
 
-type Tab = 'embed' | 'popup' | 'theme' | 'ref'
-
-const CODE: Record<Tab, string> = {
-  embed: `
-<ReactKakaoPostcode
-  onChange={(data) => console.log(data)}
-/>
-  `,
-  popup: `
-<ReactKakaoPostcode
-  mode="popup"
-  onChange={(data) => console.log(data)}
-  openOptions={{ autoClose: true }}
-/>
-  `,
-  theme: `
-<ReactKakaoPostcode
-  onChange={(data) => console.log(data)}
-  postcodeOptions={{
-    animation: true,
-    autoMappingRoad: false,
-    theme: { bgColor: '#0B1220', searchBgColor: '#0B65C8', queryTextColor: '#FFFFFF' },
-  }}
-/>
-  `,
-  ref: `
-const ref = useRef(null);
-
-<ReactKakaoPostcode ref={ref} hideDefaultButtons onChange={(data) => console.log(data)} />
-<button onClick={() => ref.current.open()}>주소 검색</button>
-  `,
-}
+const TABS = ['embed', 'popup', 'theme', 'ref'] as const
+type Tab = typeof TABS[number]
 
 const TAB_LABELS: Record<Tab, Record<Lang, string>> = {
   embed: { en: 'Embed (default)', ko: '인라인 삽입 (기본)' },
   popup: { en: 'Popup mode', ko: '팝업 모드' },
   theme: { en: 'Custom theme', ko: '커스텀 테마' },
   ref: { en: 'Custom trigger (ref)', ko: '커스텀 트리거 (ref)' },
+}
+
+const THEME_OPTIONS = {
+  animation: true,
+  autoMappingRoad: false,
+  theme: { bgColor: '#0B1220', searchBgColor: '#0B65C8', queryTextColor: '#FFFFFF' },
+}
+
+const CODE: Record<Tab, string> = {
+  embed: addressExample(),
+  popup: addressExample(`
+      mode="popup"
+      openOptions={{ autoClose: true }}`),
+  theme: addressExample(`
+      postcodeOptions={{
+        animation: true,
+        autoMappingRoad: false,
+        theme: {
+          bgColor: '#0B1220',
+          searchBgColor: '#0B65C8',
+          queryTextColor: '#FFFFFF',
+        },
+      }}`),
+  ref: `
+import { useRef } from 'react';
+import ReactKakaoPostcode, {
+  type ReactKakaoPostcodeHandle,
+} from 'react-kakao-postcode';
+
+export default function AddressField() {
+  const ref = useRef<ReactKakaoPostcodeHandle>(null);
+
+  return (
+    <>
+      <ReactKakaoPostcode
+        ref={ref}
+        hideDefaultButtons
+        onChange={(data) => console.log(data)}
+      />
+      <button type="button" onClick={() => ref.current?.open()}>
+        주소 검색
+      </button>
+    </>
+  );
+}
+  `,
 }
 
 function ResultPreview({ data, lang }: { data: PostcodeCompleteData | null, lang: Lang }) {
@@ -64,51 +80,83 @@ function ResultPreview({ data, lang }: { data: PostcodeCompleteData | null, lang
 export default function Playground({ lang }: { lang: Lang }) {
   const [tab, setTab] = useState<Tab>('embed')
   const [result, setResult] = useState<PostcodeCompleteData | null>(null)
+  const [sdk, setSdk] = useState<'loading' | 'ready' | 'failed'>('loading')
   const refHandle = useRef<ReactKakaoPostcodeHandle>(null)
 
-  const onChange = (data: PostcodeCompleteData) => setResult(data)
+  function selectTab(next: Tab) {
+    if (next === tab) return
+    setTab(next)
+    setResult(null)
+    if (sdk === 'failed') setSdk('loading')
+  }
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: Tab
+    switch (event.key) {
+      case 'ArrowLeft': next = TABS[(index + TABS.length - 1) % TABS.length]; break
+      case 'ArrowRight': next = TABS[(index + 1) % TABS.length]; break
+      case 'Home': next = TABS[0]; break
+      case 'End': next = TABS[TABS.length - 1]; break
+      default: return
+    }
+    event.preventDefault()
+    selectTab(next)
+    document.getElementById(`tab-${next}`)?.focus()
+  }
 
   return (
     <div className="playground">
-      <div className="tabs" role="tablist">
-        {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
+      <div className="tabs" role="tablist" aria-label={lang === 'en' ? 'Examples' : '예제'}>
+        {TABS.map((t, index) => (
           <button
             key={t}
+            id={`tab-${t}`}
+            type="button"
             role="tab"
+            aria-controls="playground-panel"
             aria-selected={tab === t}
+            tabIndex={tab === t ? 0 : -1}
             className={`tab ${tab === t ? 'tab-active' : ''}`}
-            onClick={() => { setTab(t); setResult(null) }}
+            onClick={() => selectTab(t)}
+            onKeyDown={(event) => navigate(event, index)}
           >
             {TAB_LABELS[t][lang]}
           </button>
         ))}
       </div>
 
-      <div className="playground-grid">
+      <div className="playground-grid" id="playground-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <div className="playground-demo">
-          {tab === 'embed' && <ReactKakaoPostcode onChange={onChange} />}
-          {tab === 'popup' && <ReactKakaoPostcode mode="popup" onChange={onChange} openOptions={{ autoClose: true }} />}
-          {tab === 'theme' && (
-            <ReactKakaoPostcode
-              onChange={onChange}
-              postcodeOptions={{
-                animation: true,
-                autoMappingRoad: false,
-                theme: { bgColor: '#0B1220', searchBgColor: '#0B65C8', queryTextColor: '#FFFFFF' },
-              }}
-            />
-          )}
+          <ReactKakaoPostcode
+            key={tab}
+            ref={refHandle}
+            scriptOptions={{
+              removeScript: false,
+              callback: () => setSdk('ready'),
+              onError: () => setSdk('failed'),
+            }}
+            mode={tab === 'popup' ? 'popup' : 'embed'}
+            openOptions={tab === 'popup' ? { autoClose: true } : undefined}
+            postcodeOptions={tab === 'theme' ? THEME_OPTIONS : undefined}
+            hideDefaultButtons={tab === 'ref'}
+            onChange={setResult}
+          />
           {tab === 'ref' && (
-            <div>
-              <ReactKakaoPostcode ref={refHandle} hideDefaultButtons onChange={onChange} />
-              <button type="button" className="btn-primary" onClick={() => refHandle.current?.open()}>
-                {lang === 'en' ? 'Search address' : '주소 검색'}
-              </button>
-            </div>
+            <button type="button" disabled={sdk !== 'ready'} className="btn-primary" onClick={() => refHandle.current?.open()}>
+              {lang === 'en' ? 'Search address' : '주소 검색'}
+            </button>
           )}
 
-          <div className="result-box">
-            <ResultPreview data={result} lang={lang} />
+          <div className="result-box" aria-live="polite">
+            {sdk === 'loading' && (
+              <p className="result-empty">{lang === 'en' ? 'Loading Kakao Postcode…' : '카카오 우편번호 서비스 로딩 중…'}</p>
+            )}
+            {sdk === 'failed' && (
+              <p>{lang === 'en'
+                ? 'Could not load Kakao Postcode. Check your connection and reload the page.'
+                : '카카오 우편번호 서비스를 불러오지 못했습니다. 인터넷 연결을 확인한 후 새로고침해 주세요.'}</p>
+            )}
+            {sdk === 'ready' && <ResultPreview data={result} lang={lang} />}
           </div>
         </div>
 

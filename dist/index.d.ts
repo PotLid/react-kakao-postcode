@@ -1,6 +1,6 @@
-import * as React from 'react';
-import { Options as ScriptOptions } from './scriptLoader';
-import './styles.scss';
+import type { ForwardRefExoticComponent, RefAttributes } from 'react';
+import type { Options as ScriptOptions } from './scriptLoader.js';
+export type { ScriptOptions };
 export type PostcodeAddressType = 'R' | 'J';
 export type PostcodeYN = 'Y' | 'N';
 export type PostcodeLanguageType = 'K' | 'E';
@@ -77,6 +77,8 @@ export type PostcodeOptions = {
     pleaseReadGuideTimer?: number;
     maxSuggestItems?: number;
     showMoreHName?: boolean;
+    showHNameGuide?: boolean;
+    showHNameGuideDetail?: boolean;
     hideMapBtn?: boolean;
     hideEngBtn?: boolean;
     alwaysShowEngAddr?: boolean;
@@ -94,6 +96,7 @@ export type PostcodeOpenOptions = {
 };
 export type ReactKakaoPostcodeHandle = {
     open: () => void;
+    /** Dismiss the inline widget. The SDK owns popup windows. */
     close: () => void;
 };
 export type RKakaoPostcodeProps = {
@@ -109,5 +112,6 @@ export type RKakaoPostcodeProps = {
     mode?: 'embed' | 'popup';
     hideDefaultButtons?: boolean;
 };
-declare const ReactKakaoPostcode: React.ForwardRefExoticComponent<RKakaoPostcodeProps & React.RefAttributes<ReactKakaoPostcodeHandle>>;
+type PostcodeComponent = ForwardRefExoticComponent<RKakaoPostcodeProps & RefAttributes<ReactKakaoPostcodeHandle>>;
+declare const ReactKakaoPostcode: PostcodeComponent;
 export default ReactKakaoPostcode;

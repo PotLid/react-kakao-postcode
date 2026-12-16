@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
@@ -40,10 +42,10 @@ function highlight(code: string): string {
   return html
 }
 
-export default function CodeBlock({ code, lang = 'tsx' }: { code: string, lang?: string }) {
+export default memo(function CodeBlock({ code, lang = 'tsx' }: { code: string, lang?: string }) {
   return (
     <pre className="code-block" data-lang={lang}>
       <code dangerouslySetInnerHTML={{ __html: highlight(code.trim()) }} />
     </pre>
   )
-}
+})

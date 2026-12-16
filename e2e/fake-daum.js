@@ -11,6 +11,7 @@
 
   FakePostcode.prototype.embed = function (element, openOptions) {
     this.embedElement = element;
+    this.displayAtEmbed = getComputedStyle(element).display;
     this.embedOpenOptions = openOptions;
     var marker = document.createElement('div');
     marker.setAttribute('data-testid', 'fake-embed-marker');

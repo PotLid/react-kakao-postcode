@@ -1,25 +1,35 @@
 {
   "name": "react-kakao-postcode",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "React component wrapper for the Daum/Kakao Postcode (Korean address search) widget",
   "main": "dist/index.js",
+  "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
-  "sideEffects": [
-    "*.scss",
-    "*.css"
-  ],
-  "dependencies": {},
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": "./dist/index.js"
+    },
+    "./dist/index": "./dist/index.js",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "devDependencies": {
-    "@playwright/test": "^1.62.1",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
+    "@playwright/test": "^1.66.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "rollup": "^4.62.4",
-    "rollup-plugin-sass": "^1.15.3",
-    "rollup-plugin-typescript2": "^0.37.0",
-    "typescript": "^5.9.3"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "react": ">=16.8.0",
@@ -28,12 +38,14 @@
   "engines": {
     "node": ">=14"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "rollup -c",
-    "start": "rollup -c -w",
+    "build": "tsc && node build.mjs",
+    "start": "node build.mjs --watch",
     "prepublishOnly": "npm run build",
-    "build:e2e": "esbuild e2e/harness.tsx --bundle --outfile=e2e/dist/harness.js --loader:.scss=empty",
+    "build:e2e": "esbuild e2e/harness.tsx e2e/loader.tsx --bundle --outdir=e2e/dist",
     "test:e2e": "npm run build:e2e && playwright test",
     "demo:dev": "npm --prefix demo run dev",
     "demo:build": "npm --prefix demo run build"
@@ -51,7 +63,6 @@
     "korea",
     "zipcode"
   ],
-  "author": "",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/PotLid/react-kakao-postcode/issues"
