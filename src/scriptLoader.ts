@@ -36,7 +36,11 @@ export default function useScript(src: string, id: string, getPostcode: () => un
 
         const ready = Boolean(getPostcode())
         const existing = document.getElementById(id)
-        if (existing && (!(existing instanceof HTMLScriptElement) || existing.src !== src)) {
+        // A host can provide a ready SDK or use another ID and a protocol-relative URL.
+        let script = existing instanceof HTMLScriptElement && existing.src === src
+            ? existing
+            : Array.from(document.scripts).find(tag => tag.src === src)
+        if (!ready && !script && existing) {
             Promise.resolve().then(() => {
                 if (!active) return
                 setStatus('error')
@@ -44,8 +48,6 @@ export default function useScript(src: string, id: string, getPostcode: () => un
             })
             return () => { active = false }
         }
-        // Compare resolved URLs, including the protocol-relative form used by Kakao.
-        let script = existing ?? Array.from(document.scripts).find(tag => tag.src === src)
         const inject = !script && !ready
         if (inject) {
             script = document.createElement('script')

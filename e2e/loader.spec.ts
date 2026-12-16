@@ -149,3 +149,20 @@ test('reuses a pending host script with a different id', async ({ page }) => {
     await expect(page.locator('script#kakao-script')).toHaveCount(0)
     expect(load.requests()).toBe(1)
 })
+
+test('a preloaded SDK still works when another host script has the requested id', async ({ page }) => {
+    await page.goto('/loader.html')
+    await page.evaluate(() => {
+        const host = document.createElement('script')
+        host.id = 'kakao-script'
+        host.src = 'data:text/javascript,void%200'
+        document.head.appendChild(host)
+        Object.assign(window, { daum: { Postcode: function () {} } })
+    })
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    await expect(page.getByRole('button', { name: 'open' })).toBeEnabled()
+    await toggle.click()
+    await expect(page.locator('#kakao-script')).toHaveCount(1)
+})
