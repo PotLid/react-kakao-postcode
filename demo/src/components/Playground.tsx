@@ -3,9 +3,11 @@ import ReactKakaoPostcode, { type PostcodeCompleteData } from 'react-kakao-postc
 import CodeBlock from './CodeBlock'
 import Checkout from './Checkout'
 import checkoutExample from './Checkout.tsx?raw'
+import HookSearch from './HookSearch'
+import hookExample from './HookSearch.tsx?raw'
 import { addressExample, type Lang } from '../content'
 
-const TABS = ['embed', 'popup', 'theme', 'ref'] as const
+const TABS = ['embed', 'popup', 'theme', 'ref', 'hook'] as const
 type Tab = typeof TABS[number]
 
 const TAB_LABELS: Record<Tab, Record<Lang, string>> = {
@@ -13,6 +15,7 @@ const TAB_LABELS: Record<Tab, Record<Lang, string>> = {
   popup: { en: 'Popup mode', ko: '팝업 모드' },
   theme: { en: 'Custom theme', ko: '커스텀 테마' },
   ref: { en: 'Custom trigger (ref)', ko: '커스텀 트리거 (ref)' },
+  hook: { en: 'Headless hook', ko: '헤드리스 훅' },
 }
 
 const THEME_OPTIONS = {
@@ -37,6 +40,7 @@ const CODE: Record<Tab, string> = {
         },
       }}`),
   ref: checkoutExample,
+  hook: hookExample,
 }
 
 function ResultPreview({ data, lang }: { data: PostcodeCompleteData | null, lang: Lang }) {
@@ -130,7 +134,9 @@ export default function Playground({ lang }: { lang: Lang }) {
 
       <div className="playground-grid" id="playground-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <div className="playground-demo">
-          {tab === 'ref' ? <Checkout lang={lang} /> : <WidgetExample key={tab} tab={tab} lang={lang} />}
+          {tab === 'ref' && <Checkout lang={lang} />}
+          {tab === 'hook' && <HookSearch lang={lang} />}
+          {tab !== 'ref' && tab !== 'hook' && <WidgetExample key={tab} tab={tab} lang={lang} />}
         </div>
 
         <CodeBlock code={CODE[tab]} />

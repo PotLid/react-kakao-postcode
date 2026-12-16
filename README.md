@@ -55,6 +55,36 @@ The **open** button waits for the SDK to load. Selecting a result calls `onChang
 
 For checkout forms, preserve the selected road (`R`) or lot (`J`) address and keep `zonecode` as a string. The [bilingual delivery form](https://github.com/PotLid/react-kakao-postcode/blob/master/demo/src/components/Checkout.tsx) puts focus in the editable apartment or unit field after selection.
 
+## Headless hook
+
+Use `useKakaoPostcode` for your own controls. The hook defaults to a popup. Pass the current query to `open()` directly in the click handler so it uses this click’s value and browser activation.
+
+```tsx
+import { useState } from 'react'
+import { useKakaoPostcode } from 'react-kakao-postcode'
+
+export default function Search() {
+  const [query, setQuery] = useState('')
+  const [address, setAddress] = useState('')
+  const { open, isReady, isLoading, error, retry } = useKakaoPostcode({
+    onChange: data => setAddress(data.address),
+  })
+
+  return (
+    <>
+      <input aria-label="검색어" value={query} onChange={e => setQuery(e.target.value)} />
+      <button type="button" disabled={!isReady} onClick={() => open({ q: query })}>
+        {isLoading ? 'Loading…' : 'Search'}
+      </button>
+      {error && <button type="button" onClick={retry}>Retry</button>}
+      <output>{address}</output>
+    </>
+  )
+}
+```
+
+For an inline search, set `mode: 'embed'` and attach the returned `embedRef` to an empty `<div ref={embedRef} />`. Keep that div mounted while searching. `close()` clears the embed. The hook and component share one SDK load.
+
 ### Custom trigger and load errors
 
 ```tsx
@@ -86,6 +116,8 @@ export default function AddressSearch() {
   )
 }
 ```
+
+Both `open({ q, autoClose })` and `ref.current?.open({ q, autoClose })` merge overrides with `openOptions` for one call. Later calls use the original defaults. After a load failure, `retry()` or `ref.current?.retry()` retries for all mounted widgets.
 
 Wait for `scriptOptions.callback` before calling `open()` from a custom trigger. For popups, call it directly from a user gesture. `close()` dismisses an inline embed only. Kakao manages popup windows.
 
@@ -140,6 +172,12 @@ export default function AddressField() {
 ```
 
 [배송지 예제](https://github.com/PotLid/react-kakao-postcode/blob/master/demo/src/components/Checkout.tsx)는 사용자가 선택한 도로명 주소나 지번 주소를 표시하고 상세주소 입력란으로 포커스를 옮깁니다. 우편번호 앞자리의 0을 유지하려면 `zonecode`를 문자열로 저장하세요.
+
+### 훅과 다시 시도
+
+[`useKakaoPostcode`](#headless-hook)는 기본적으로 팝업을 엽니다. 클릭 이벤트에서 `open({ q: query })` 또는 `ref.current?.open({ q: query })`을 호출하면 해당 검색에만 입력한 검색어가 적용됩니다. 인라인으로 사용하려면 `mode: 'embed'`를 지정하고 빈 div에 `embedRef`를 연결하세요.
+
+`isReady`와 `isLoading`으로 버튼 상태를 제어하고, 로드에 실패하면 `error`를 확인한 후 `retry()` 또는 `ref.current?.retry()`로 다시 시도하세요.
 
 ### 주요 속성
 

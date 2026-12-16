@@ -41,7 +41,13 @@ export default function Checkout({ lang = 'ko' }: { lang?: 'ko' | 'en' }) {
       />
       {sdk === 'loading' && <p role="status">{ko ? '불러오는 중…' : 'Loading…'}</p>}
       {sdk === 'failed' && (
-        <p role="alert">{ko ? '주소 검색을 불러오지 못했습니다. 새로고침해 주세요.' : 'Address search failed to load. Please reload.'}</p>
+        <div role="alert">
+          {ko ? '주소 검색을 불러오지 못했습니다.' : 'Address search failed to load.'}
+          <button type="button" onClick={() => {
+            setSdk('loading')
+            widget.current?.retry()
+          }}>{ko ? '다시 시도' : 'Retry'}</button>
+        </div>
       )}
       <label>
         {ko ? '기본주소' : 'Street or lot address'}
