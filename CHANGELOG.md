@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0 (2026-12-16)
+
+- Demonstrate headless popup search with the current query in English and Korean
+- Add useKakaoPostcode, per-call open options and shared SDK retry
+
 ## 2.1.1 (2026-12-16)
 
 - Test packed consumers on React 16.8, 18 and 19 and automate releases with provenance
