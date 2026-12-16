@@ -7,4 +7,6 @@ export declare const useClientLayoutEffect: typeof import('react').useLayoutEffe
 export declare function useLatest<T>(value: T): {
     readonly current: T;
 };
-export default function useScript(src: string, id: string, getPostcode: () => unknown, options?: Options): "error" | "loading" | "ready";
+type Result = 'loading' | 'ready' | Error;
+export declare function createScriptLoader(src: string, getPostcode: () => unknown): (id: string, options?: Options) => Result;
+export {};

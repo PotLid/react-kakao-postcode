@@ -240,3 +240,24 @@ test('separate popup windows can each deliver a selection', async ({ page }) => 
         await expect(scenario.locator('pre')).toContainText('result-' + i)
     }
 })
+
+test('autoClose false preserves scroll while selecting multiple addresses', async ({ page }) => {
+    await page.getByTestId('session').getByText('open').click()
+    const y = await page.evaluate(data => {
+        document.body.style.height = '3000px'
+        window.scrollTo(0, 920)
+        const [widget] = (window as any).__postcodeCalls
+        widget.triggerComplete(data)
+        return window.scrollY
+    }, FAKE_DATA)
+    expect(y).toBe(920)
+})
+
+test('onChange can focus a detail field below the fold without losing scroll', async ({ page }) => {
+    await page.getByTestId('scenario-default').getByText('open').click()
+    const input = page.getByLabel('상세주소')
+    await input.evaluate(field => { field.style.marginTop = '1900px' })
+    await page.evaluate(data => (window as any).__postcodeCalls[0].triggerComplete(data), FAKE_DATA)
+    await expect(input).toBeFocused()
+    await expect(input).toBeInViewport()
+})

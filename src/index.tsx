@@ -2,7 +2,7 @@
 
 import React from 'react'
 import type { ForwardRefExoticComponent, RefAttributes } from 'react'
-import useScript, { useClientLayoutEffect, useLatest } from './scriptLoader.js'
+import { createScriptLoader, useClientLayoutEffect, useLatest } from './scriptLoader.js'
 import type { Options as ScriptOptions } from './scriptLoader.js'
 
 export type { ScriptOptions }
@@ -154,6 +154,8 @@ function getPostcode() {
     return undefined
 }
 
+const useScript = createScriptLoader(KAKAO_API, getPostcode)
+
 type PostcodeComponent = ForwardRefExoticComponent<RKakaoPostcodeProps & RefAttributes<ReactKakaoPostcodeHandle>>
 
 const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
@@ -162,7 +164,7 @@ const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
         const latest = useLatest(props)
         const area = React.useRef<HTMLDivElement>(null)
         const active = React.useRef<object | null>(null)
-        const status = useScript(KAKAO_API, scriptId, getPostcode, scriptOptions)
+        const status = useScript(scriptId, scriptOptions)
 
         // Ignore late SDK events when switching modes or unmounting.
         useClientLayoutEffect(() => () => { active.current = null }, [mode])
@@ -189,8 +191,8 @@ const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
                 ...props.postcodeOptions,
                 oncomplete(data) {
                     if (active.current !== session) return
+                    if (target && props.openOptions?.autoClose !== false) window.scrollTo(window.scrollX, scroll)
                     latest.current.onChange(data)
-                    if (target) window.scrollTo(window.scrollX, scroll)
                 },
                 onresize(size) {
                     if (active.current !== session) return
@@ -230,7 +232,7 @@ const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
                 {!hideDefaultButtons && (
                     <React.Fragment>
                         <button type="button" disabled={status !== 'ready'} onClick={open}>open</button>
-                        {status === 'error' && !scriptOptions?.onError && (
+                        {status instanceof Error && !scriptOptions?.onError && (
                             <span role="alert">우편번호 서비스를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</span>
                         )}
                         {mode === 'embed' && <button type="button" onClick={close}>close</button>}
