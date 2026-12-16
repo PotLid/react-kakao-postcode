@@ -26,13 +26,19 @@ export default function ApiReference({ lang }: { lang: Lang }) {
         </table>
       </div>
 
+      <p className="muted">
+        {lang === 'en'
+          ? 'Use ref.current?.open() in either mode. ref.current?.close() dismisses embedded widgets only.'
+          : '두 모드 모두 ref.current?.open()으로 열 수 있습니다. ref.current?.close()는 인라인 위젯만 닫습니다.'}
+      </p>
+
       <div className="key-lists">
         <div>
-          <h4>PostcodeOptions</h4>
+          <h3>PostcodeOptions</h3>
           <p className="muted">
             {lang === 'en'
-              ? 'Every non-callback constructor option from the original API:'
-              : '콜백을 제외한 원본 API의 모든 생성자 옵션:'}
+              ? 'showHNameGuide defaults to false and is ignored when showMoreHName is true. When the guide is active, showHNameGuideDetail defaults to true.'
+              : 'showHNameGuide의 기본값은 false이며 showMoreHName이 true이면 무시됩니다. 안내를 표시할 때 showHNameGuideDetail의 기본값은 true입니다.'}
           </p>
           <ul className="key-chips">
             {postcodeOptionKeys.map((k) => <li key={k}><code>{k}</code></li>)}
@@ -40,18 +46,18 @@ export default function ApiReference({ lang }: { lang: Lang }) {
         </div>
 
         <div>
-          <h4>theme</h4>
+          <h3>theme</h3>
           <ul className="key-chips">
             {themeKeys.map((k) => <li key={k}><code>{k}</code></li>)}
           </ul>
         </div>
 
         <div>
-          <h4>PostcodeCompleteData</h4>
+          <h3>PostcodeCompleteData</h3>
           <p className="muted">
             {lang === 'en'
-              ? 'Every field passed to onChange when an address is selected:'
-              : '주소 선택 시 onChange로 전달되는 모든 필드:'}
+              ? 'Address fields available in onChange.'
+              : '주소 선택 시 onChange로 전달되는 필드입니다.'}
           </p>
           <ul className="key-chips">
             {completeDataKeys.map((k) => <li key={k}><code>{k}</code></li>)}

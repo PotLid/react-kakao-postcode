@@ -1,25 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import CodeBlock from './components/CodeBlock'
 import Playground from './components/Playground'
 import ApiReference from './components/ApiReference'
-import { copy, type Lang } from './content'
+import { addressExample, copy, type Lang } from './content'
 
-const INSTALL_CODE = `$ npm install react-kakao-postcode`
-const QUICK_START_CODE = `
-import ReactKakaoPostcode from 'react-kakao-postcode';
-
-function AddressField() {
-  return (
-    <ReactKakaoPostcode
-      onChange={(data) => console.log(data)}
-    />
-  );
-}
-`
+const INSTALL_CODE = `npm install react-kakao-postcode`
+const QUICK_START_CODE = addressExample()
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('en')
   const t = copy[lang]
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
 
   return (
     <div className="page">
@@ -29,9 +23,20 @@ export default function App() {
           <nav className="header-nav">
             <a href="https://github.com/PotLid/react-kakao-postcode" target="_blank" rel="noreferrer">GitHub</a>
             <a href="https://www.npmjs.com/package/react-kakao-postcode" target="_blank" rel="noreferrer">npm</a>
-            <div className="lang-toggle" role="group" aria-label="language">
-              <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
-              <button className={lang === 'ko' ? 'active' : ''} onClick={() => setLang('ko')}>KO</button>
+            <div className="lang-toggle" role="group" aria-label={lang === 'en' ? 'Language' : '언어'}>
+              {(['en', 'ko'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  aria-label={code === 'en' ? 'English' : '한국어'}
+                  aria-pressed={lang === code}
+                  className={lang === code ? 'active' : ''}
+                  onClick={() => setLang(code)}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
             </div>
           </nav>
         </div>

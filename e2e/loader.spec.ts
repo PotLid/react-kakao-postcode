@@ -1,0 +1,168 @@
+import { test, expect, type Page } from '@playwright/test'
+
+const sdkUrl = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
+const sdk = { contentType: 'application/javascript', body: 'window.kakao = { Postcode: function () {} }' }
+
+// Hold the real script request until the test finishes mounting and updating consumers.
+async function delaySdk(page: Page, query = '') {
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    let requests = 0
+    await page.route(sdkUrl, async route => {
+        requests++
+        await gate
+        await route.fulfill(sdk)
+    })
+    await page.goto('/loader.html' + query)
+    return { release, requests: () => requests }
+}
+
+test('a pending SDK is shared and notifies only current subscribers with their latest callbacks', async ({ page }) => {
+    const load = await delaySdk(page)
+    const first = page.getByRole('button', { name: 'first' })
+    const second = page.getByRole('button', { name: 'second' })
+    const events = page.getByRole('listitem')
+    const script = page.locator('script#kakao-script')
+
+    await first.click()
+    await expect(script).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'open' })).toBeDisabled()
+    await second.click()
+    await first.click() // Unmount the original owner before the SDK finishes.
+    await expect(script).toHaveCount(1)
+    await first.click()
+    await page.getByRole('button', { name: 'update' }).click()
+    await expect(events).toHaveCount(0)
+
+    load.release()
+    await expect(events).toHaveCount(2)
+    await expect(events.filter({ hasText: 'first ready 1' })).toHaveCount(1)
+    await expect(events.filter({ hasText: 'second ready 1' })).toHaveCount(1)
+    expect(load.requests()).toBe(1)
+
+    await second.click()
+    await expect(script).toHaveCount(1)
+    await first.click()
+    await expect(script).toHaveCount(0)
+})
+
+test('waits for a host-provided script and leaves it in place on unmount', async ({ page }) => {
+    const load = await delaySdk(page)
+    await page.evaluate(src => {
+        const script = document.createElement('script')
+        script.id = 'kakao-script'
+        script.src = src
+        script.dataset.owner = 'host'
+        document.head.appendChild(script)
+    }, sdkUrl)
+
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveCount(0)
+    load.release()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    await toggle.click()
+    await expect(page.locator('script#kakao-script[data-owner="host"]')).toHaveCount(1)
+    expect(load.requests()).toBe(1)
+})
+
+test('reports a failed SDK load and retries on remount', async ({ page }) => {
+    let requests = 0
+    await page.route(sdkUrl, route => ++requests === 1 ? route.abort() : route.fulfill(sdk))
+    await page.goto('/loader.html')
+    const toggle = page.getByRole('button', { name: 'first' })
+    const events = page.getByRole('listitem')
+    await toggle.click()
+    await expect(events).toHaveText(['first Error'])
+    await toggle.click()
+    await toggle.click()
+    await expect(events).toHaveText(['first Error', 'first ready 0'])
+    expect(requests).toBe(2)
+})
+
+test('StrictMode effect replay does not duplicate the load callback', async ({ page }) => {
+    await page.route(sdkUrl, route => route.fulfill(sdk))
+    await page.goto('/loader.html?strict')
+    await page.getByRole('button', { name: 'first' }).click()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    await expect(page.locator('script#kakao-script')).toHaveCount(1)
+})
+
+test('a custom id is cleaned up after unmount, even during loading', async ({ page }) => {
+    const load = await delaySdk(page, '?id=e2e-script')
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.locator('#e2e-script')).toHaveCount(1)
+    await toggle.click()
+    await expect(page.locator('#e2e-script')).toHaveCount(0)
+    load.release()
+})
+
+test('removeScript false keeps a loaded tag and reuses the SDK', async ({ page }) => {
+    const load = await delaySdk(page, '?keep')
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    load.release()
+    await expect(page.getByRole('listitem')).toHaveCount(1)
+    await toggle.click()
+    await expect(page.locator('#kakao-script')).toHaveCount(1)
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveCount(2)
+    expect(load.requests()).toBe(1)
+})
+
+test('a scriptId collision reports an error without removing unrelated DOM', async ({ page }) => {
+    await page.goto('/loader.html?id=root')
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveText(['first Error'])
+    await toggle.click()
+    await expect(page.locator('div#root')).toBeVisible()
+})
+
+test('a script without a Postcode constructor shows an accessible error and can be retried', async ({ page }) => {
+    let attempts = 0
+    await page.route(sdkUrl, route => route.fulfill(++attempts === 1
+        ? { ...sdk, body: 'window.kakao = { maps: {} }' } : sdk))
+    await page.goto('/loader.html?defaultError')
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'open' })).toBeDisabled()
+    await toggle.click()
+    await toggle.click()
+    await expect(page.getByRole('button', { name: 'open' })).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(attempts).toBe(2)
+})
+
+test('reuses a pending host script with a different id', async ({ page }) => {
+    const load = await delaySdk(page)
+    await page.evaluate(src => {
+        const host = document.createElement('script')
+        host.src = src
+        document.head.appendChild(host)
+    }, sdkUrl)
+    await page.getByRole('button', { name: 'first' }).click()
+    load.release()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    await expect(page.locator('script#kakao-script')).toHaveCount(0)
+    expect(load.requests()).toBe(1)
+})
+
+test('a preloaded SDK still works when another host script has the requested id', async ({ page }) => {
+    await page.goto('/loader.html')
+    await page.evaluate(() => {
+        const host = document.createElement('script')
+        host.id = 'kakao-script'
+        host.src = 'data:text/javascript,void%200'
+        document.head.appendChild(host)
+        Object.assign(window, { daum: { Postcode: function () {} } })
+    })
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    await expect(page.getByRole('button', { name: 'open' })).toBeEnabled()
+    await toggle.click()
+    await expect(page.locator('#kakao-script')).toHaveCount(1)
+})

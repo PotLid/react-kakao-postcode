@@ -1,5 +1,19 @@
 export type Lang = 'en' | 'ko'
 
+export function addressExample(options = '') {
+  return `
+import ReactKakaoPostcode from 'react-kakao-postcode';
+
+export default function AddressField() {
+  return (
+    <ReactKakaoPostcode${options}
+      onChange={(data) => console.log(data)}
+    />
+  );
+}
+`
+}
+
 export const propRows: { name: string, type: string, def: string, desc: Record<Lang, string> }[] = [
   {
     name: 'className',
@@ -57,11 +71,11 @@ export const propRows: { name: string, type: string, def: string, desc: Record<L
   },
   {
     name: 'scriptOptions',
-    type: '{ callback?: Function, removeScript: boolean }',
+    type: '{ callback?: () => void, onError?: (error: Error) => void, removeScript?: boolean }',
     def: '{ removeScript: true }',
     desc: {
-      en: 'removeScript unmounts the script tag on unmount; callback runs once the script loads',
-      ko: 'removeScript는 언마운트 시 script 태그 제거 여부, callback은 스크립트 로드 완료 시 실행됩니다',
+      en: 'callback runs when the SDK is ready. onError reports loading failures. Set removeScript to false to keep the script after unmount.',
+      ko: 'SDK가 준비되면 callback이, 로드에 실패하면 onError가 호출됩니다. 언마운트 후에도 스크립트를 유지하려면 removeScript를 false로 설정하세요.',
     },
   },
   {
@@ -69,8 +83,8 @@ export const propRows: { name: string, type: string, def: string, desc: Record<L
     type: 'PostcodeOptions',
     def: '{}',
     desc: {
-      en: 'Passed straight through to new daum.Postcode({...}) — width, height, theme, autoMapping*, shorthand, etc.',
-      ko: 'new daum.Postcode({...}) 생성자에 그대로 전달됩니다 (width, height, theme, autoMapping* 등)',
+      en: 'Passed straight through to new kakao.Postcode({...}) — width, height, theme, autoMapping*, shorthand, etc.',
+      ko: 'new kakao.Postcode({...}) 생성자에 그대로 전달됩니다 (width, height, theme, autoMapping* 등)',
     },
   },
   {
@@ -105,7 +119,8 @@ export const propRows: { name: string, type: string, def: string, desc: Record<L
 export const postcodeOptionKeys = [
   'width', 'height', 'minWidth', 'animation', 'focusInput', 'autoMapping',
   'autoMappingRoad', 'autoMappingJibun', 'shorthand', 'pleaseReadGuide',
-  'pleaseReadGuideTimer', 'maxSuggestItems', 'showMoreHName', 'hideMapBtn',
+  'pleaseReadGuideTimer', 'maxSuggestItems', 'showMoreHName', 'showHNameGuide',
+  'showHNameGuideDetail', 'hideMapBtn',
   'hideEngBtn', 'alwaysShowEngAddr', 'submitMode', 'useBannerLink', 'theme',
 ]
 
@@ -139,26 +154,26 @@ export const copy: Record<Lang, {
 }> = {
   en: {
     tagline: 'A React wrapper around the Daum/Kakao Postcode widget',
-    intro: 'Search Korean addresses and postal codes from a React component, with full coverage of every option, callback, and method documented in the original Kakao Postcode API.',
+    intro: 'Search Korean addresses and postal codes in an embedded widget or a popup. Use the selected address in your React form.',
     installTitle: 'Installation',
     quickStartTitle: 'Quick start',
     playgroundTitle: 'Live playground',
-    playgroundIntro: 'These are running against the real Kakao Postcode widget — click a tab, then "open" to try it.',
+    playgroundIntro: 'Choose an example, then select “open” or “Search address” to try the Kakao Postcode widget.',
     apiTitle: 'API reference',
-    apiIntro: 'Every prop the component accepts. postcodeOptions and its theme accept every option documented in the original API.',
+    apiIntro: 'Use postcodeOptions for the widget settings and openOptions for the initial search and popup behavior.',
     migrationTitle: 'Migrating from 1.x',
     migrationBody: 'The script-loader config prop was renamed from options to scriptOptions (it was easily confused with the new postcodeOptions). If you were passing options={{ removeScript: false }}, use scriptOptions={{ removeScript: false }} instead.',
     footerNote: 'MIT licensed.',
   },
   ko: {
     tagline: 'Daum/Kakao 우편번호 위젯을 감싼 React 컴포넌트',
-    intro: 'React 컴포넌트에서 한국 주소와 우편번호를 검색하세요. 원본 Kakao Postcode API에 문서화된 모든 옵션·콜백·메서드를 빠짐없이 지원합니다.',
+    intro: 'React에서 인라인 위젯이나 팝업으로 주소와 우편번호를 검색하고 선택한 주소를 폼에 입력할 수 있습니다.',
     installTitle: '설치',
     quickStartTitle: '빠른 시작',
     playgroundTitle: '라이브 플레이그라운드',
-    playgroundIntro: '아래 데모는 실제 Kakao 우편번호 위젯과 함께 동작합니다 — 탭을 선택하고 "open"을 눌러보세요.',
+    playgroundIntro: '예제 탭에서 “open” 또는 “주소 검색”을 눌러 카카오 우편번호 위젯을 사용해 보세요.',
     apiTitle: 'API 레퍼런스',
-    apiIntro: '컴포넌트가 받는 모든 prop입니다. postcodeOptions와 그 안의 theme은 원본 API에 문서화된 모든 옵션을 지원합니다.',
+    apiIntro: 'postcodeOptions로 위젯을 설정하고 openOptions로 초기 검색어와 팝업 동작을 지정하세요.',
     migrationTitle: '1.x에서 마이그레이션',
     migrationBody: '스크립트 로더 설정 prop 이름이 options에서 scriptOptions로 변경되었습니다 (새로 추가된 postcodeOptions와 헷갈릴 수 있어 분리했습니다). 기존에 options={{ removeScript: false }}처럼 사용하셨다면 scriptOptions={{ removeScript: false }}로 바꿔주세요.',
     footerNote: 'MIT 라이선스로 배포됩니다.',

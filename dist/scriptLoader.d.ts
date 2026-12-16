@@ -1,6 +1,10 @@
 export interface Options {
-    callback?: Function;
-    removeScript: boolean;
+    callback?: () => void;
+    onError?: (error: Error) => void;
+    removeScript?: boolean;
 }
-declare const useScript: (src: string, id?: string, options?: Options) => void;
-export default useScript;
+export declare const useClientLayoutEffect: typeof import('react').useLayoutEffect;
+export declare function useLatest<T>(value: T): {
+    readonly current: T;
+};
+export default function useScript(src: string, id: string, getPostcode: () => unknown, options?: Options): "error" | "loading" | "ready";

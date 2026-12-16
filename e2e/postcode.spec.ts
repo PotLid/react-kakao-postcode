@@ -178,14 +178,65 @@ test('onClose/onResize/onSearch callbacks are forwarded and internal resize styl
     await expect(scenario.getByTestId('scenario-callbacks-close')).toContainText('FORCE_CLOSE')
 })
 
-test('script lifecycle: the injected script tag is added on mount and removed on unmount', async ({ page }) => {
-    const scenario = page.getByTestId('scenario-script')
+test('a preloaded SDK needs no script and the Kakao constructor works without daum', async ({ page }) => {
+    await expect(page.locator('script[src*="kakaocdn"]')).toHaveCount(0)
+    await page.evaluate(() => {
+        const sdk = window as any
+        sdk.kakao = sdk.daum
+        delete sdk.daum
+    })
+    const scenario = page.getByTestId('scenario-default')
+    await scenario.getByRole('button', { name: 'open' }).click()
+    await expect(scenario.getByTestId('fake-embed-marker')).toBeVisible()
+})
 
-    await expect(page.locator('script#e2e-script')).toHaveCount(1)
+test('synchronous ref calls mount once and late callbacks cannot close a newer embed', async ({ page }) => {
+    const scenario = page.getByTestId('session')
+    await scenario.getByText('twice').click()
+    await expect(scenario.getByTestId('fake-embed-marker')).toHaveCount(1)
+    expect(await page.evaluate(() => (window as any).__postcodeCalls[0].displayAtEmbed)).toBe('block')
+    await scenario.getByText('close').click()
+    await scenario.getByText('open').click()
+    await scenario.getByText('update').click()
+    await page.evaluate(data => {
+        const [old, current] = (window as any).__postcodeCalls
+        old.triggerClose('COMPLETE_CLOSE')
+        old.triggerResize({ height: 999 })
+        current.triggerComplete(data)
+        old.triggerComplete({ zonecode: 'stale' })
+    }, FAKE_DATA)
+    await expect(scenario.locator('output')).toHaveText('2-' + FAKE_DATA.zonecode)
+    await expect(scenario.getByTestId('fake-embed-marker')).toBeVisible()
+    await expect(scenario.locator('div[style]')).not.toHaveCSS('height', '999px')
+})
 
-    await scenario.getByTestId('scenario-script-toggle').click()
-    await expect(page.locator('script#e2e-script')).toHaveCount(0)
+test('changing modes resets embeds and ignores events from the old mode', async ({ page }) => {
+    const scenario = page.getByTestId('session')
+    await scenario.getByText('open').click()
+    await scenario.getByText('switch').click()
+    await scenario.getByText('open').click()
+    await scenario.getByText('switch').click()
+    await scenario.getByText('open').click()
+    await page.evaluate(data => {
+        const [embed, popup] = (window as any).__postcodeCalls
+        embed.triggerClose('FORCE_CLOSE')
+        popup.triggerComplete(data)
+    }, FAKE_DATA)
+    await expect(scenario.locator('output')).toBeEmpty()
+    await expect(scenario.getByTestId('fake-embed-marker')).toBeVisible()
+})
 
-    await scenario.getByTestId('scenario-script-toggle').click()
-    await expect(page.locator('script#e2e-script')).toHaveCount(1)
+test('separate popup windows can each deliver a selection', async ({ page }) => {
+    const scenario = page.getByTestId('scenario-popup')
+    const open = scenario.getByRole('button', { name: 'open' })
+    await open.click()
+    await open.click()
+    for (const i of [0, 1]) {
+        await page.evaluate(i => {
+            const popup = (window as any).__postcodeCalls[i]
+            popup.triggerComplete({ zonecode: 'result-' + i })
+            popup.triggerClose('COMPLETE_CLOSE')
+        }, i)
+        await expect(scenario.locator('pre')).toContainText('result-' + i)
+    }
 })
