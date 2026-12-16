@@ -97,3 +97,8 @@ jobs:
       - name: Build demo
         working-directory: demo
         run: npm run build
+
+      - name: Test demo loading and recovery
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:demo
