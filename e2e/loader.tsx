@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import ReactKakaoPostcode, { useKakaoPostcode } from '../src/index'
+import ReactKakaoPostcode, { useKakaoPostcode, type ReactKakaoPostcodeHandle } from '../src/index'
 
 const params = new URLSearchParams(location.search)
 
@@ -33,6 +33,12 @@ function ScriptHarness() {
     const [mounted, setMounted] = React.useState({ first: false, second: false })
     const [revision, setRevision] = React.useState(0)
     const [events, setEvents] = React.useState<string[]>([])
+    const first = React.useRef<ReactKakaoPostcodeHandle>(null)
+
+    function record(name: string, event: string) {
+        setEvents(prev => [...prev, `${name} ${event}`])
+        if (name === 'first' && params.has('throw')) throw new Error('intentional subscriber error')
+    }
 
     return (
         <>
@@ -43,19 +49,23 @@ function ScriptHarness() {
                     </button>
                     {mounted[name] && (
                         <ReactKakaoPostcode
+                            ref={name === 'first' ? first : undefined}
                             mode={params.has('popup') ? 'popup' : 'embed'}
                             lazy={params.has('lazy')}
                             scriptId={params.get('id') ?? undefined}
                             onChange={() => undefined}
                             scriptOptions={{
                                 removeScript: !params.has('keep'),
-                                callback: () => setEvents(prev => [...prev, `${name} ready ${revision}`]),
-                                onError: params.has('defaultError') ? undefined : (error: Error) => setEvents(prev => [...prev, `${name} ${error.name}`]),
+                                callback: () => record(name, `ready ${revision}`),
+                                onError: params.has('defaultError') ? undefined : error => record(name, error.name),
                             }}
                         />
                     )}
                 </React.Fragment>
             ))}
+            <button onClick={() => setMounted({ first: true, second: true })}>both</button>
+            <button onClick={() => setMounted({ first: false, second: true })}>replace</button>
+            <button onClick={() => first.current?.retry()}>recover</button>
             <button onClick={() => setRevision(n => n + 1)}>update</button>
             {params.has('hook') && <Headless />}
             <ul>{events.map((event, i) => <li key={i}>{event}</li>)}</ul>

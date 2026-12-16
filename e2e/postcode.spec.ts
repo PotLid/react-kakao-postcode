@@ -292,3 +292,21 @@ test('the hook can embed, receive a selection, close and reopen', async ({ page 
     await page.getByText('defaults').click()
     await expect(page.getByTestId('fake-embed-marker')).toBeVisible()
 })
+
+test('a warm lazy embed skips the loading state even for a single render', async ({ page }) => {
+    const probe = page.getByTestId('probe')
+    await probe.getByText('inline').click()
+    await probe.getByText('show').click()
+    await expect(probe.getByTestId('fake-embed-marker')).toBeVisible()
+    await expect(probe.locator('output')).toHaveText('idle ready')
+})
+
+for (const action of ['unmount', 'inline']) {
+    test(`a saved popup handle stops working after ${action}`, async ({ page }) => {
+        const probe = page.getByTestId('probe')
+        await probe.getByText('save').click()
+        await probe.getByText(action).click()
+        await probe.getByText('invoke').click()
+        expect(await page.evaluate(() => (window as any).__postcodeCalls)).toHaveLength(0)
+    })
+}

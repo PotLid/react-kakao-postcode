@@ -222,6 +222,6 @@ export default function AddressField() {
 
 ## Development
 
-Use Node.js 24 for development. Run `npm ci`, `npm run build`, `node e2e/package.mjs`, `npx playwright install --only-shell chromium` and `npm run test:e2e`. For the demo, run `npm --prefix demo ci` and `npm run demo:dev`.
+Use Node.js 24 for development. Run `npm ci`, `npm run build`, `node e2e/package.mjs`, `npx playwright install --only-shell chromium` and `npm run test:e2e`. For the demo, run `npm --prefix demo ci` and `npm run demo:dev`. Run `npm run demo:build` followed by `npm run test:demo` to test retry behavior against the production build.
 
 [Changelog](https://github.com/PotLid/react-kakao-postcode/blob/master/CHANGELOG.md) · [Releasing](https://github.com/PotLid/react-kakao-postcode/blob/master/RELEASING.md) · [MIT](https://github.com/PotLid/react-kakao-postcode/blob/master/LICENSE)

@@ -34,7 +34,7 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
         subscribers.forEach(update => update(result))
     }
 
-    function start(id: string) {
+    function start(id: string, caller: Subscriber) {
         if (state === 'loading') return
         if (getPostcode()) return notify('ready')
 
@@ -43,7 +43,10 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
         const host = Array.from(document.scripts).find(tag => !failedHosts.has(tag) &&
             (tag.src === src || tag.getAttribute('src') === src.slice('https:'.length)))
         if (!host && existing && !(existing instanceof HTMLScriptElement && failedHosts.has(existing))) {
-            return notify(new Error(`Postcode script ID "${id}" is already in use`))
+            // A name collision belongs to this caller, not to an SDK request.
+            state = new Error(`Postcode script ID "${id}" is already in use`)
+            caller(state)
+            return
         }
 
         const script = host ?? document.createElement('script')
@@ -82,40 +85,49 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
         const [result, setResult] = useState<Result>('loading')
         const [requested, setRequested] = useState(!lazy)
         const enabled = requested || !lazy
-        const preload = React.useCallback(() => setRequested(true), [])
+        const subscriber = useRef<Subscriber | null>(null)
+        const preload = React.useCallback(() => {
+            if (getPostcode()) setResult('ready')
+            setRequested(true)
+        }, [])
 
         useEffect(() => {
             if (!enabled) return
             function update(next: Result) {
                 setResult(next)
-                if (next === 'ready') latest.current?.callback?.()
-                if (next instanceof Error) latest.current?.onError?.(next)
+                if (next === 'loading') return
+                // Isolate user callbacks so a throw cannot interrupt delivery to other widgets.
+                queueMicrotask(() => {
+                    if (subscriber.current !== update) return
+                    if (next === 'ready') latest.current?.callback?.()
+                    else latest.current?.onError?.(next)
+                })
             }
 
-            // Drop the transient subscription created by React Strict Mode.
-            let active = true
-            Promise.resolve().then(() => {
-                if (!active) return
-                subscribers.add(update)
-                if (state === 'loading' || (state === 'ready' && getPostcode())) update(state)
-                else start(id)
-            })
+            subscriber.current = update
+            subscribers.add(update)
+            if (state === 'loading' || (state === 'ready' && getPostcode())) update(state)
+            else start(id, update)
 
             return () => {
-                active = false
-                if (!subscribers.delete(update)) return
+                subscriber.current = null
+                subscribers.delete(update)
                 if (latest.current?.removeScript === false) keep = true
-                if (subscribers.size || (owned && keep)) return
-                cancel?.()
-                owned?.remove()
-                owned = undefined
-                state = undefined
+                if (subscribers.size) return
+                // Let replacements and Strict Mode re-subscribe before releasing the tag.
+                queueMicrotask(() => {
+                    if (subscribers.size || (owned && keep)) return
+                    cancel?.()
+                    owned?.remove()
+                    owned = undefined
+                    state = undefined
+                })
             }
         }, [id, latest, enabled])
 
         const retry = React.useCallback(() => {
-            if (enabled && state instanceof Error) start(id)
-        }, [id, enabled])
+            if (subscriber.current && state instanceof Error) start(id, subscriber.current)
+        }, [id])
         return { result: enabled ? result : 'idle' as const, retry, preload }
     }
 }

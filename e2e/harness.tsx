@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import ReactKakaoPostcode, { ReactKakaoPostcodeHandle, PostcodeCompleteData } from '../src/index'
+import ReactKakaoPostcode, { useKakaoPostcode, ReactKakaoPostcodeHandle, PostcodeCompleteData } from '../src/index'
 
 const { useState, useRef } = React
 
@@ -102,6 +102,36 @@ function SessionScenario() {
     )
 }
 
+// Save the actual handle a parent might pass to an async task before leaving a form.
+function HookProbe({ mode, save }: { mode: 'embed' | 'popup', save: (open: () => void) => void }) {
+    const search = useKakaoPostcode({ mode, lazy: true, onChange: () => {} })
+    const [states, setStates] = useState<string[]>([])
+    React.useLayoutEffect(() => {
+        setStates(prev => [...prev, search.isLoading ? 'loading' : search.isReady ? 'ready' : 'idle'])
+    }, [search.isLoading, search.isReady])
+    return (
+        <>
+            {mode === 'embed' && <div ref={search.embedRef} />}
+            <button onClick={() => save(search.open)}>save</button>
+            <button onClick={() => search.open()}>show</button>
+            <output>{states.join(' ')}</output>
+        </>
+    )
+}
+
+function ProbeScenario() {
+    const [mode, setMode] = useState<'embed' | 'popup' | null>('popup')
+    const saved = useRef<() => void>(() => {})
+    return (
+        <section data-testid="probe">
+            {mode && <HookProbe mode={mode} save={open => { saved.current = open }} />}
+            <button onClick={() => setMode('embed')}>inline</button>
+            <button onClick={() => setMode(null)}>unmount</button>
+            <button onClick={() => saved.current()}>invoke</button>
+        </section>
+    )
+}
+
 function App() {
     return (
         <React.Fragment>
@@ -111,6 +141,7 @@ function App() {
             <OptionsScenario />
             <CallbacksScenario />
             <SessionScenario />
+            <ProbeScenario />
         </React.Fragment>
     )
 }

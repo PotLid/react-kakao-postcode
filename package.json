@@ -1,6 +1,6 @@
 {
   "name": "react-kakao-postcode",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "React component wrapper for the Daum/Kakao Postcode (Korean address search) widget",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -48,6 +48,7 @@
     "prepublishOnly": "npm run build",
     "build:e2e": "esbuild e2e/harness.tsx e2e/loader.tsx --bundle --outdir=e2e/dist",
     "test:e2e": "npm run build:e2e && playwright test",
+    "test:demo": "playwright test --config demo/playwright.config.ts",
     "demo:dev": "npm --prefix demo run dev",
     "demo:build": "npm --prefix demo run build"
   },

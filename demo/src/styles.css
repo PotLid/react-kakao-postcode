@@ -130,7 +130,7 @@ main { max-width: 960px; margin: 0 auto; padding: 0 20px; flex: 1; width: 100%; 
 .checkout legend { font-weight: 700; padding: 0; }
 .checkout output:not(:empty) { display: block; margin-top: 16px; overflow-wrap: anywhere; }
 .checkout [role="alert"] { margin-top: 12px; }
-.checkout [role="alert"] button { display: block; }
+.playground-demo [role="alert"] button { display: block; }
 .checkout label { display: block; margin-top: 12px; font-size: 0.9rem; }
 .checkout input {
   display: block;

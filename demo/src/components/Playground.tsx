@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import ReactKakaoPostcode, { type PostcodeCompleteData } from 'react-kakao-postcode'
+import { useKakaoPostcode, type PostcodeCompleteData } from 'react-kakao-postcode'
 import CodeBlock from './CodeBlock'
 import Checkout from './Checkout'
 import checkoutExample from './Checkout.tsx?raw'
@@ -63,38 +63,42 @@ function ResultPreview({ data, lang }: { data: PostcodeCompleteData | null, lang
 }
 
 function WidgetExample({ tab, lang }: { tab: Tab, lang: Lang }) {
+  const ko = lang === 'ko'
+  const popup = tab === 'popup'
   const [result, setResult] = useState<PostcodeCompleteData | null>(null)
-  const [sdk, setSdk] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const { open, close, retry, embedRef, isReady, isLoading, error } = useKakaoPostcode({
+    mode: popup ? 'popup' : 'embed',
+    lazy: tab === 'embed',
+    openOptions: popup ? { autoClose: true } : undefined,
+    postcodeOptions: tab === 'theme' ? THEME_OPTIONS : undefined,
+    scriptOptions: { removeScript: false },
+    onChange: setResult,
+  })
 
   return (
     <>
-      <ReactKakaoPostcode
-        scriptOptions={{
-          removeScript: false,
-          callback: () => setSdk('ready'),
-          onError: () => setSdk('failed'),
-        }}
-        lazy={tab === 'embed'}
-        mode={tab === 'popup' ? 'popup' : 'embed'}
-        openOptions={tab === 'popup' ? { autoClose: true } : undefined}
-        postcodeOptions={tab === 'theme' ? THEME_OPTIONS : undefined}
-        onChange={setResult}
-      />
+      {!popup && <div ref={embedRef} />}
+      <button type="button" disabled={isLoading || !!error} onClick={() => open()}>
+        {ko ? '열기' : 'open'}
+      </button>
+      {!popup && (
+        <button type="button" onClick={close}>{ko ? '닫기' : 'close'}</button>
+      )}
 
       <div className="result-box" aria-live="polite">
-        {sdk === 'loading' && (
-          <p className="result-empty">
-            {tab === 'embed'
-              ? (lang === 'en' ? 'The first open loads Kakao Postcode.' : '처음 열 때 카카오 우편번호 서비스를 불러옵니다.')
-              : (lang === 'en' ? 'Loading Kakao Postcode…' : '카카오 우편번호 서비스 로딩 중…')}
-          </p>
+        {!isReady && !isLoading && !error && (
+          <p className="result-empty">{ko ? '처음 열 때 카카오 우편번호 서비스를 불러옵니다.' : 'The first open loads Kakao Postcode.'}</p>
         )}
-        {sdk === 'failed' && (
-          <p>{lang === 'en'
-            ? 'Could not load Kakao Postcode. Check your connection and reload the page.'
-            : '카카오 우편번호 서비스를 불러오지 못했습니다. 인터넷 연결을 확인한 후 새로고침해 주세요.'}</p>
+        {isLoading && (
+          <p className="result-empty">{ko ? '카카오 우편번호 서비스를 불러오는 중…' : 'Loading Kakao Postcode…'}</p>
         )}
-        {sdk === 'ready' && <ResultPreview data={result} lang={lang} />}
+        {error && (
+          <div role="alert">
+            {ko ? '카카오 우편번호 서비스를 불러오지 못했습니다.' : 'Could not load Kakao Postcode.'}
+            <button type="button" onClick={retry}>{ko ? '다시 시도' : 'Retry'}</button>
+          </div>
+        )}
+        {isReady && <ResultPreview data={result} lang={lang} />}
       </div>
     </>
   )
