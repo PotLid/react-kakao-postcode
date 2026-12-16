@@ -109,6 +109,9 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
             }
         }, [id, latest])
 
-        return result
+        const retry = React.useCallback(() => {
+            if (state instanceof Error) start(id)
+        }, [id])
+        return { result, retry }
     }
 }

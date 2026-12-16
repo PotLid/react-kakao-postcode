@@ -8,5 +8,8 @@ export declare function useLatest<T>(value: T): {
     readonly current: T;
 };
 type Result = 'loading' | 'ready' | Error;
-export declare function createScriptLoader(src: string, getPostcode: () => unknown): (id: string, options?: Options) => Result;
+export declare function createScriptLoader(src: string, getPostcode: () => unknown): (id: string, options?: Options) => {
+    result: Result;
+    retry: () => void;
+};
 export {};

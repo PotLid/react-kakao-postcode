@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import Postcode from 'react-kakao-postcode'
+import Postcode, { useKakaoPostcode } from 'react-kakao-postcode'
 
 const require = createRequire(import.meta.url)
 const esm = new URL(import.meta.resolve('react-kakao-postcode'))
@@ -16,8 +16,20 @@ for (const file of [esm, cjs]) {
 
 const { createElement } = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
-const commonJS = require('react-kakao-postcode').default
-for (const component of [Postcode, commonJS]) {
+const commonJS = require('react-kakao-postcode')
+
+function Headless({ usePostcode }) {
+    const search = usePostcode({ mode: 'embed', onChange: () => {} })
+    assert.equal(search.isReady, false)
+    assert.equal(typeof search.isLoading, 'boolean')
+    assert.equal(search.error, null)
+    for (const method of ['open', 'close', 'retry']) assert.equal(typeof search[method], 'function')
+    assert.ok(search.embedRef)
+    return createElement('div', { ref: search.embedRef })
+}
+
+for (const [component, usePostcode] of [[Postcode, useKakaoPostcode], [commonJS.default, commonJS.useKakaoPostcode]]) {
+    assert.equal(renderToStaticMarkup(createElement(Headless, { usePostcode })), '<div></div>')
     const html = renderToStaticMarkup(createElement(component, { onChange: () => {} }))
     assert.match(html, /<button[^>]*>open<\/button>/)
     assert.doesNotMatch(html, /<script|<style/)

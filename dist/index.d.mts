@@ -95,12 +95,13 @@ export type PostcodeOpenOptions = {
     popupKey?: string;
 };
 export type ReactKakaoPostcodeHandle = {
-    open: () => void;
+    /** Per-call options override openOptions for this invocation only. */
+    open: (overrides?: PostcodeOpenOptions) => void;
     /** Dismiss the inline widget. The SDK owns popup windows. */
     close: () => void;
+    retry: () => void;
 };
-export type RKakaoPostcodeProps = {
-    className?: string;
+export type UseKakaoPostcodeOptions = {
     onChange: (data: PostcodeCompleteData) => void;
     onClose?: (state: PostcodeCloseState) => void;
     onResize?: (size: PostcodeSize) => void;
@@ -110,8 +111,20 @@ export type RKakaoPostcodeProps = {
     postcodeOptions?: PostcodeOptions;
     openOptions?: PostcodeOpenOptions;
     mode?: 'embed' | 'popup';
+};
+export type UseKakaoPostcodeResult = ReactKakaoPostcodeHandle & {
+    /** Attach to an empty div when using embed mode. */
+    embedRef: (element: HTMLDivElement | null) => void;
+    isReady: boolean;
+    isLoading: boolean;
+    error: Error | null;
+};
+export type RKakaoPostcodeProps = UseKakaoPostcodeOptions & {
+    className?: string;
     hideDefaultButtons?: boolean;
 };
 type PostcodeComponent = ForwardRefExoticComponent<RKakaoPostcodeProps & RefAttributes<ReactKakaoPostcodeHandle>>;
+/** Headless address search. Defaults to popup so no DOM container is required. */
+export declare function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostcodeResult;
 declare const ReactKakaoPostcode: PostcodeComponent;
 export default ReactKakaoPostcode;

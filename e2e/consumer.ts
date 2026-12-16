@@ -1,5 +1,9 @@
 import { createElement, createRef } from 'react'
-import Postcode, { type ReactKakaoPostcodeHandle, type RKakaoPostcodeProps } from 'react-kakao-postcode'
+import Postcode, {
+    useKakaoPostcode,
+    type ReactKakaoPostcodeHandle,
+    type RKakaoPostcodeProps,
+} from 'react-kakao-postcode'
 
 const props: RKakaoPostcodeProps = {
     onChange(data) {
@@ -12,4 +16,21 @@ const props: RKakaoPostcodeProps = {
 const ref = createRef<ReactKakaoPostcodeHandle>()
 createElement(Postcode, { ...props, ref })
 ref.current?.open()
+ref.current?.open({ q: '판교' })
 ref.current?.close()
+ref.current?.retry()
+
+export function Headless() {
+    const { isReady, isLoading, error, open, close, retry, embedRef } = useKakaoPostcode({
+        mode: 'embed',
+        onChange: props.onChange,
+    })
+    const failure: Error | null = error
+    const disabled: boolean = isLoading || !isReady
+    return createElement('section', null,
+        createElement('div', { ref: embedRef }),
+        createElement('button', { disabled, onClick: () => open({ q: '판교', autoClose: false }) }),
+        createElement('button', { onClick: close }),
+        failure && createElement('button', { onClick: retry }, failure.message),
+    )
+}

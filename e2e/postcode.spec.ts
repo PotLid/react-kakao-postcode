@@ -261,3 +261,34 @@ test('onChange can focus a detail field below the fold without losing scroll', a
     await expect(input).toBeFocused()
     await expect(input).toBeInViewport()
 })
+
+test('imperative overrides are scoped to one call', async ({ page }) => {
+    await page.getByTestId('scenario-ref-seed').click()
+    await page.getByTestId('scenario-ref-close').click()
+    await page.getByTestId('scenario-ref-trigger').click()
+    const options = await page.evaluate(() => (window as any).__postcodeCalls.map((w: any) => w.embedOpenOptions))
+    expect(options).toEqual([{ q: '판교', autoClose: false }, {}])
+})
+
+test('the hook opens a popup synchronously with the latest query and keeps defaults', async ({ page }) => {
+    await page.goto('/loader.html?hook')
+    await expect(page.locator('output')).toHaveText('ready')
+    await page.locator('input').fill('광화문')
+    await page.getByText('find').click()
+    await page.getByText('defaults').click()
+    expect(await page.evaluate(() => (window as any).__postcodeCalls.map((w: any) => w.openOpenOptions)))
+        .toEqual([{ q: '광화문', autoClose: false }, { q: 'default', autoClose: false }])
+})
+
+test('the hook can embed, receive a selection, close and reopen', async ({ page }) => {
+    await page.goto('/loader.html?hook&embed')
+    await expect(page.locator('output')).toHaveText('ready')
+    await page.getByText('find').click()
+    await expect(page.getByTestId('fake-embed-marker')).toBeVisible()
+    await page.evaluate(data => (window as any).__postcodeCalls[0].triggerComplete(data), FAKE_DATA)
+    await expect(page.locator('p')).toHaveText(FAKE_DATA.address)
+    await page.getByText('dismiss').click()
+    await expect(page.getByTestId('fake-embed-marker')).toHaveCount(0)
+    await page.getByText('defaults').click()
+    await expect(page.getByTestId('fake-embed-marker')).toBeVisible()
+})

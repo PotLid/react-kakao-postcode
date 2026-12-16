@@ -111,23 +111,36 @@ export type PostcodeOpenOptions = {
 }
 
 export type ReactKakaoPostcodeHandle = {
-    open: () => void,
+    /** Per-call options override openOptions for this invocation only. */
+    open: (overrides?: PostcodeOpenOptions) => void
     /** Dismiss the inline widget. The SDK owns popup windows. */
-    close: () => void,
+    close: () => void
+    retry: () => void
 }
 
-export type RKakaoPostcodeProps = {
-    className?: string,
-    onChange: (data: PostcodeCompleteData) => void,
-    onClose?: (state: PostcodeCloseState) => void,
-    onResize?: (size: PostcodeSize) => void,
-    onSearch?: (data: PostcodeSearchData) => void,
-    scriptId?: string,
-    scriptOptions?: ScriptOptions,
-    postcodeOptions?: PostcodeOptions,
-    openOptions?: PostcodeOpenOptions,
-    mode?: 'embed' | 'popup',
-    hideDefaultButtons?: boolean,
+export type UseKakaoPostcodeOptions = {
+    onChange: (data: PostcodeCompleteData) => void
+    onClose?: (state: PostcodeCloseState) => void
+    onResize?: (size: PostcodeSize) => void
+    onSearch?: (data: PostcodeSearchData) => void
+    scriptId?: string
+    scriptOptions?: ScriptOptions
+    postcodeOptions?: PostcodeOptions
+    openOptions?: PostcodeOpenOptions
+    mode?: 'embed' | 'popup'
+}
+
+export type UseKakaoPostcodeResult = ReactKakaoPostcodeHandle & {
+    /** Attach to an empty div when using embed mode. */
+    embedRef: (element: HTMLDivElement | null) => void
+    isReady: boolean
+    isLoading: boolean
+    error: Error | null
+}
+
+export type RKakaoPostcodeProps = UseKakaoPostcodeOptions & {
+    className?: string
+    hideDefaultButtons?: boolean
 }
 
 const EMBED_DEFAULTS: PostcodeOptions = {
@@ -158,82 +171,106 @@ const useScript = createScriptLoader(KAKAO_API, getPostcode)
 
 type PostcodeComponent = ForwardRefExoticComponent<RKakaoPostcodeProps & RefAttributes<ReactKakaoPostcodeHandle>>
 
+/** Headless address search. Defaults to popup so no DOM container is required. */
+export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostcodeResult {
+    const { scriptId = 'kakao-script', scriptOptions, mode = 'popup' } = props
+    const latest = useLatest(props)
+    const area = React.useRef<HTMLDivElement | null>(null)
+    const active = React.useRef<object | null>(null)
+    const { result, retry } = useScript(scriptId, scriptOptions)
+
+    const close = React.useCallback(() => {
+        const target = area.current
+        if (mode !== 'embed' || !target || !active.current) return
+        active.current = null
+        target.textContent = ''
+        target.style.display = 'none'
+        target.style.height = ''
+    }, [mode])
+
+    const embedRef = React.useCallback((element: HTMLDivElement | null) => {
+        if (area.current !== element) close()
+        area.current = element
+    }, [close])
+
+    // Ignore late SDK callbacks on unmount, after replacing the container or changing modes.
+    useClientLayoutEffect(() => () => {
+        if (mode === 'embed') close()
+        active.current = null
+    }, [mode, close])
+
+    const open = React.useCallback((overrides?: PostcodeOpenOptions) => {
+        const target = mode === 'embed' ? area.current : null
+        if (mode === 'embed' && (!target || active.current)) return
+        const Postcode = getPostcode()
+        if (!Postcode) return
+
+        const options = { ...latest.current.openOptions, ...overrides }
+        const scroll = window.scrollY
+        // Multiple popup windows can remain open. Only embeds are exclusive.
+        const session = active.current ?? {}
+        const postcode = new Postcode({
+            ...(target && EMBED_DEFAULTS),
+            ...latest.current.postcodeOptions,
+            oncomplete(data) {
+                if (active.current !== session) return
+                if (target && options.autoClose !== false) window.scrollTo(window.scrollX, scroll)
+                latest.current.onChange(data)
+            },
+            onresize(size) {
+                if (active.current !== session) return
+                if (target) target.style.height = size.height + 'px'
+                latest.current.onResize?.(size)
+            },
+            onclose(state) {
+                if (active.current !== session) return
+                if (target) close()
+                latest.current.onClose?.(state)
+            },
+            onsearch(data) {
+                if (active.current === session) latest.current.onSearch?.(data)
+            },
+        })
+
+        active.current = session
+        if (!target) {
+            postcode.open(options)
+            return
+        }
+        // The SDK measures its container synchronously.
+        target.style.display = 'block'
+        try {
+            postcode.embed(target, options)
+        } catch (error) {
+            close()
+            throw error
+        }
+    }, [mode, close, latest])
+
+    return {
+        open, close, retry, embedRef,
+        isReady: result === 'ready',
+        isLoading: result === 'loading',
+        error: result instanceof Error ? result : null,
+    }
+}
+
 const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
-    function ReactKakaoPostcode(props, ref) {
-        const { className, scriptId = 'kakao-script', scriptOptions, mode = 'embed', hideDefaultButtons } = props
-        const latest = useLatest(props)
-        const area = React.useRef<HTMLDivElement>(null)
-        const active = React.useRef<object | null>(null)
-        const status = useScript(scriptId, scriptOptions)
-
-        // Ignore late SDK events when switching modes or unmounting.
-        useClientLayoutEffect(() => () => { active.current = null }, [mode])
-
-        function close() {
-            if (!area.current) return
-            active.current = null
-            area.current.textContent = ''
-            area.current.style.display = 'none'
-            area.current.style.height = ''
-        }
-
-        function open() {
-            const target = area.current
-            if (mode === 'embed' && (!target || active.current)) return
-            const Postcode = getPostcode()
-            if (!Postcode) return
-
-            const scroll = window.scrollY
-            // Multiple popup windows can remain open. Only embeds are exclusive.
-            const session = active.current ?? {}
-            const postcode = new Postcode({
-                ...(mode === 'embed' && EMBED_DEFAULTS),
-                ...props.postcodeOptions,
-                oncomplete(data) {
-                    if (active.current !== session) return
-                    if (target && props.openOptions?.autoClose !== false) window.scrollTo(window.scrollX, scroll)
-                    latest.current.onChange(data)
-                },
-                onresize(size) {
-                    if (active.current !== session) return
-                    if (target) target.style.height = size.height + 'px'
-                    latest.current.onResize?.(size)
-                },
-                onclose(state) {
-                    if (active.current !== session) return
-                    if (target) close()
-                    latest.current.onClose?.(state)
-                },
-                onsearch(data) {
-                    if (active.current === session) latest.current.onSearch?.(data)
-                },
-            })
-
-            active.current = session
-            if (target) {
-                // The SDK measures its container synchronously, before a React state update.
-                target.style.display = 'block'
-                try {
-                    postcode.embed(target, props.openOptions ?? {})
-                } catch (error) {
-                    close()
-                    throw error
-                }
-            } else {
-                postcode.open(props.openOptions ?? {})
-            }
-        }
-
-        React.useImperativeHandle(ref, () => ({ open, close }))
+    function ReactKakaoPostcode({ className, mode = 'embed', hideDefaultButtons, ...props }, ref) {
+        const { open, close, retry, embedRef, isReady, error } = useKakaoPostcode({ ...props, mode })
+        React.useImperativeHandle(ref, () => ({ open, close, retry }), [open, close, retry])
 
         return (
             <div className={className}>
-                {mode === 'embed' && <div ref={area} style={{ display: 'none' }} />}
+                {mode === 'embed' && <div ref={embedRef} style={{ display: 'none' }} />}
                 {!hideDefaultButtons && (
                     <React.Fragment>
-                        <button type="button" disabled={status !== 'ready'} onClick={open}>open</button>
-                        {status instanceof Error && !scriptOptions?.onError && (
-                            <span role="alert">우편번호 서비스를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</span>
+                        <button type="button" disabled={!isReady} onClick={() => open()}>open</button>
+                        {error && !props.scriptOptions?.onError && (
+                            <span role="alert">
+                                우편번호 서비스를 불러오지 못했습니다.
+                                <button type="button" onClick={retry}>다시 시도</button>
+                            </span>
                         )}
                         {mode === 'embed' && <button type="button" onClick={close}>close</button>}
                     </React.Fragment>

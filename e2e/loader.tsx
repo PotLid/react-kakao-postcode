@@ -1,8 +1,30 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import ReactKakaoPostcode from '../src/index'
+import ReactKakaoPostcode, { useKakaoPostcode } from '../src/index'
 
 const params = new URLSearchParams(location.search)
+
+function Headless() {
+    const [address, setAddress] = React.useState('')
+    const [query, setQuery] = React.useState('판교역로')
+    const { open, close, retry, isLoading, isReady, error, embedRef } = useKakaoPostcode({
+        mode: params.has('embed') ? 'embed' : undefined,
+        onChange: data => setAddress(data.address),
+        openOptions: { q: 'default', autoClose: false },
+    })
+    return (
+        <section>
+            <output>{isReady ? 'ready' : isLoading ? 'loading' : error ? 'error' : 'idle'}</output>
+            <input value={query} onChange={event => setQuery(event.target.value)} />
+            <button onClick={() => open({ q: query })}>find</button>
+            <button onClick={() => open()}>defaults</button>
+            <button onClick={close}>dismiss</button>
+            <button onClick={retry}>retry</button>
+            {params.has('embed') && <div ref={embedRef} />}
+            <p>{address}</p>
+        </section>
+    )
+}
 
 function ScriptHarness() {
     const [mounted, setMounted] = React.useState({ first: false, second: false })
@@ -30,6 +52,7 @@ function ScriptHarness() {
                 </React.Fragment>
             ))}
             <button onClick={() => setRevision(n => n + 1)}>update</button>
+            {params.has('hook') && <Headless />}
             <ul>{events.map((event, i) => <li key={i}>{event}</li>)}</ul>
         </>
     )
