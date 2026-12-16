@@ -43,6 +43,7 @@
   ],
   "scripts": {
     "build": "tsc && node build.mjs",
+    "release:prepare": "node scripts/prepare-release.mjs",
     "start": "node build.mjs --watch",
     "prepublishOnly": "npm run build",
     "build:e2e": "esbuild e2e/harness.tsx e2e/loader.tsx --bundle --outdir=e2e/dist",
