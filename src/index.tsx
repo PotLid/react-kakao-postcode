@@ -182,9 +182,18 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
     const area = React.useRef<HTMLDivElement | null>(null)
     const active = React.useRef<object | null>(null)
     const pending = React.useRef<PostcodeOpenOptions | null>(null)
-    const { result, retry, preload } = useScript(scriptId, scriptOptions, props.lazy)
+    const { result, retry: retryScript, preload: preloadScript } = useScript(scriptId, scriptOptions, props.lazy)
+    // A retained command belongs to the mode in which the caller obtained it.
+    const lifetime = React.useMemo(() => ({ mounted: false }), [mode])
+    const preload = React.useCallback(() => {
+        if (lifetime.mounted) preloadScript()
+    }, [lifetime, preloadScript])
+    const retry = React.useCallback(() => {
+        if (lifetime.mounted) retryScript()
+    }, [lifetime, retryScript])
 
     const close = React.useCallback(() => {
+        if (!lifetime.mounted) return
         pending.current = null
         const target = area.current
         if (mode !== 'embed' || !target || !active.current) return
@@ -192,7 +201,7 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
         target.textContent = ''
         target.style.display = 'none'
         target.style.height = ''
-    }, [mode])
+    }, [mode, lifetime])
 
     const embedRef = React.useCallback((element: HTMLDivElement | null) => {
         if (area.current !== element) close()
@@ -200,12 +209,17 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
     }, [close])
 
     // Ignore late SDK callbacks on unmount, after replacing the container or changing modes.
-    useClientLayoutEffect(() => () => {
-        if (mode === 'embed') close()
-        active.current = null
-    }, [mode, close])
+    useClientLayoutEffect(() => {
+        lifetime.mounted = true
+        return () => {
+            close()
+            lifetime.mounted = false
+            active.current = null
+        }
+    }, [lifetime, close])
 
     const openWithOptions = React.useCallback((options: PostcodeOpenOptions) => {
+        if (!lifetime.mounted) return
         const target = mode === 'embed' ? area.current : null
         if (mode === 'embed' && (!target || active.current)) return
         if (result === 'idle') preload()
@@ -255,7 +269,7 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
             close()
             throw error
         }
-    }, [mode, close, latest, result, preload])
+    }, [mode, close, latest, result, preload, lifetime])
 
     const open = React.useCallback((overrides?: PostcodeOpenOptions) => {
         // Snapshot the full request at click time, even if defaults change during loading.

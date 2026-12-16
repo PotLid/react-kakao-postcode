@@ -1,7 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 
 const sdkUrl = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
-const sdk = { contentType: 'application/javascript', body: 'window.kakao = { Postcode: function () {} }' }
+const sdk = {
+    contentType: 'application/javascript',
+    body: 'window.sdkRuns = (window.sdkRuns || 0) + 1; window.kakao = { Postcode: function () {} }',
+}
 
 // Hold the real script request until the test finishes mounting and updating consumers.
 async function delaySdk(page: Page, query = '') {
@@ -16,6 +19,56 @@ async function delaySdk(page: Page, query = '') {
     await page.goto('/loader.html' + query)
     return { release, requests: () => requests }
 }
+
+for (const outcome of ['success', 'failure']) {
+    test(`a throwing ${outcome} callback cannot block another subscriber`, async ({ page }) => {
+        const errors: string[] = []
+        page.on('pageerror', error => { errors.push(error.message) })
+        const success = outcome === 'success'
+        await page.route(sdkUrl, route => success ? route.fulfill(sdk) : route.abort())
+        await page.goto('/loader.html?throw')
+        await page.getByText('both').click()
+
+        const event = success ? 'ready 0' : 'Error'
+        await expect(page.getByRole('listitem')).toHaveText([`first ${event}`, `second ${event}`])
+        await expect(page.getByRole('button', { name: 'open' }).last()).toBeEnabled({ enabled: success })
+        expect(errors).toEqual(['intentional subscriber error'])
+    })
+}
+
+test('a shared ID collision reports once per mount and allows an explicit retry', async ({ page }) => {
+    await page.route(sdkUrl, route => route.fulfill(sdk))
+    await page.goto('/loader.html?id=root')
+    const events = page.getByRole('listitem')
+    await page.getByText('both').click()
+    await expect(events).toHaveText(['first Error', 'second Error'])
+
+    const second = page.getByRole('button', { name: 'second' })
+    await second.click()
+    await second.click()
+    const failures = ['first Error', 'second Error', 'second Error']
+    await expect(events).toHaveText(failures)
+    await page.locator('div#root').evaluate(root => root.id = 'app')
+    await page.getByText('recover').click()
+    await expect(events).toHaveText([...failures, 'first ready 0', 'second ready 0'])
+})
+
+test('keyed replacement keeps the pending script and executes it once', async ({ page }) => {
+    const load = await delaySdk(page)
+    const script = page.locator('script#kakao-script')
+    const pending = page.waitForRequest(sdkUrl)
+    await page.getByText('first').click()
+    await pending
+    await script.evaluate(tag => tag.setAttribute('data-original', 'yes'))
+    await page.getByText('replace').click()
+    load.release()
+    await expect(page.getByRole('listitem')).toHaveText(['second ready 0'])
+    await expect(script).toHaveAttribute('data-original', 'yes')
+    expect(await page.evaluate(() => (window as any).sdkRuns)).toBe(1)
+    expect(load.requests()).toBe(1)
+    await page.getByRole('button', { name: 'second' }).click()
+    await expect(script).toHaveCount(0)
+})
 
 test('a pending SDK is shared and notifies only current subscribers with their latest callbacks', async ({ page }) => {
     const load = await delaySdk(page)
