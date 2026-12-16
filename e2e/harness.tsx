@@ -6,9 +6,11 @@ const { useState, useRef } = React
 
 function DefaultEmbedScenario() {
     const [result, setResult] = useState<PostcodeCompleteData | null>(null)
+    const detail = useRef<HTMLInputElement>(null)
     return (
         <section data-testid="scenario-default">
-            <ReactKakaoPostcode onChange={(data) => setResult(data)} />
+            <ReactKakaoPostcode onChange={data => { setResult(data); detail.current?.focus() }} />
+            <input aria-label="상세주소" ref={detail} />
             <pre data-testid="scenario-default-result">{result ? JSON.stringify(result) : ''}</pre>
         </section>
     )

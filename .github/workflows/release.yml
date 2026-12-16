@@ -1,0 +1,65 @@
+name: Publish to npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version on master, without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master' && github.repository == 'PotLid/react-kakao-postcode'
+    environment: npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Verify release version and notes
+        run: |
+          node -e "const pkg = require('./package.json'); if (pkg.version !== process.env.VERSION || pkg.name !== 'react-kakao-postcode') process.exit(1)"
+          awk '/^## / { if (seen++) exit } seen' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          head -1 "$RUNNER_TEMP/notes.md" | grep -F "## $VERSION ("
+
+      - name: Build, test and pack once
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- dist
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:e2e
+          archive=$(npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          for react in 16.8.0 18.3.1 19.3.1; do
+            bash e2e/test-package.sh "$RUNNER_TEMP/$archive" "$react"
+          done
+          echo "TARBALL=$RUNNER_TEMP/$archive" >> "$GITHUB_ENV"
+
+      - name: Publish the tested tarball with npm provenance
+        run: npm publish "$TARBALL" --ignore-scripts --access public --provenance
+
+      - name: Tag the published commit and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" \
+            --title "React Kakao Postcode v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

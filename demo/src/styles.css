@@ -124,22 +124,43 @@ main { max-width: 960px; margin: 0 auto; padding: 0 20px; flex: 1; width: 100%; 
 @media (max-width: 720px) { .playground-grid { grid-template-columns: 1fr; } }
 
 .playground-grid > * { min-width: 0; }
+.playground-grid .code-block { max-height: 28rem; }
+
+.checkout { min-width: 0; margin: 0; padding: 0; border: 0; }
+.checkout legend { font-weight: 700; padding: 0; }
+.checkout label { display: block; margin-top: 12px; font-size: 0.9rem; }
+.checkout input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+  font-size: 1rem;
+  scroll-margin-top: 8rem;
+}
+.checkout input:read-only { background: var(--bg-subtle); }
+.checkout input:focus-visible { outline: 2px solid var(--accent); }
+.postcode-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.postcode-row label { flex: 1 1 6rem; min-width: 0; }
+.checkout .postcode-row button {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 0;
+  margin: 0;
+  min-height: 44px;
+  font-weight: 600;
+}
 
 .playground-demo {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
   background: var(--bg-subtle);
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 600;
 }
 
 .playground-demo button {

@@ -46,9 +46,14 @@ The **open** button waits for the SDK to load. Selecting a result calls `onChang
   mode="popup"
   openOptions={{ q: '판교역로', popupTitle: '주소 검색' }}
   postcodeOptions={{ theme: { searchBgColor: '#0B65C8' } }}
-  onChange={data => setAddress(data.roadAddress || data.address)}
+  onChange={data => {
+    const selected = data.userSelectedType === 'J' ? data.jibunAddress : data.roadAddress
+    setAddress(selected || data.address)
+  }}
 />
 ```
+
+For checkout forms, preserve the selected road (`R`) or lot (`J`) address and keep `zonecode` as a string. The [bilingual delivery form](https://github.com/PotLid/react-kakao-postcode/blob/master/demo/src/components/Checkout.tsx) puts focus in the editable apartment or unit field after selection.
 
 ### Custom trigger and load errors
 
@@ -102,7 +107,7 @@ Wait for `scriptOptions.callback` before calling `open()` from a custom trigger.
 
 ### SDK lifecycle
 
-The component supports `kakao.Postcode` and falls back to `daum.Postcode`. Widgets share a pending SDK request and leave host-provided scripts in place. By default the last widget to unmount removes the tag the library created. Set `removeScript: false` to keep that tag across mounts. A failed library-owned request can be retried by remounting the component. When upgrading from 1.x, rename the old `options` prop to `scriptOptions`.
+The component supports `kakao.Postcode` and falls back to `daum.Postcode`. Widgets share a pending SDK request and leave host-provided scripts in place. By default the last widget to unmount removes the tag the library created. Set `removeScript: false` to keep that tag across mounts. A request that stalls for 15 seconds reports an error. Remounting one widget retries the SDK for all mounted widgets. When upgrading from 1.x, rename the old `options` prop to `scriptOptions`.
 
 ## 한국어 문서
 
@@ -134,6 +139,8 @@ export default function AddressField() {
 }
 ```
 
+[배송지 예제](https://github.com/PotLid/react-kakao-postcode/blob/master/demo/src/components/Checkout.tsx)는 사용자가 선택한 도로명 주소나 지번 주소를 표시하고 상세주소 입력란으로 포커스를 옮깁니다. 우편번호 앞자리의 0을 유지하려면 `zonecode`를 문자열로 저장하세요.
+
 ### 주요 속성
 
 | 속성 | 설명 |
@@ -150,7 +157,7 @@ export default function AddressField() {
 
 기본 버튼은 SDK가 준비되면 활성화됩니다. [직접 만든 버튼](#custom-trigger-and-load-errors)을 사용할 때는 `scriptOptions.callback`에서 준비 상태를 확인한 뒤 클릭 이벤트에서 `ref.current?.open()`을 호출하세요. `close()`는 인라인 위젯만 닫습니다.
 
-여러 컴포넌트가 SDK 로딩을 공유합니다. 페이지에서 직접 추가한 스크립트는 삭제하지 않습니다. `removeScript: false`로 설정하면 마지막 컴포넌트가 사라져도 스크립트가 유지됩니다. 라이브러리가 불러온 스크립트의 로딩이 실패하면 컴포넌트를 다시 마운트해 재시도할 수 있습니다.
+여러 컴포넌트가 SDK 로딩을 공유합니다. 페이지에서 직접 추가한 스크립트는 삭제하지 않습니다. `removeScript: false`로 설정하면 마지막 컴포넌트가 사라져도 스크립트가 유지됩니다. 15초 안에 로드되지 않으면 오류를 알립니다. 컴포넌트 하나를 다시 마운트하면 다른 위젯도 함께 재시도합니다.
 
 1.x에서 업그레이드할 때는 `options` 속성 이름을 `scriptOptions`로 바꿔 주세요.
 
@@ -158,4 +165,4 @@ export default function AddressField() {
 
 Use Node.js 24 for development. Run `npm ci`, `npm run build`, `node e2e/package.mjs`, `npx playwright install --only-shell chromium` and `npm run test:e2e`. For the demo, run `npm --prefix demo ci` and `npm run demo:dev`.
 
-[MIT](https://github.com/PotLid/react-kakao-postcode/blob/master/LICENSE)
+[Changelog](https://github.com/PotLid/react-kakao-postcode/blob/master/CHANGELOG.md) · [Releasing](https://github.com/PotLid/react-kakao-postcode/blob/master/RELEASING.md) · [MIT](https://github.com/PotLid/react-kakao-postcode/blob/master/LICENSE)

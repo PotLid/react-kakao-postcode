@@ -158,7 +158,7 @@ export const copy: Record<Lang, {
     installTitle: 'Installation',
     quickStartTitle: 'Quick start',
     playgroundTitle: 'Live playground',
-    playgroundIntro: 'Choose an example, then select “open” or “Search address” to try the Kakao Postcode widget.',
+    playgroundIntro: 'Choose an example and select “open”. Try the custom trigger to fill a Korean delivery address and add apartment details.',
     apiTitle: 'API reference',
     apiIntro: 'Use postcodeOptions for the widget settings and openOptions for the initial search and popup behavior.',
     migrationTitle: 'Migrating from 1.x',

@@ -166,3 +166,91 @@ test('a preloaded SDK still works when another host script has the requested id'
     await toggle.click()
     await expect(page.locator('#kakao-script')).toHaveCount(1)
 })
+
+test('one remount recovers every widget from a shared failure', async ({ page }) => {
+    let attempts = 0
+    let fail!: () => void
+    const gate = new Promise<void>(resolve => { fail = resolve })
+    await page.route(sdkUrl, async route => {
+        if (++attempts > 1) return route.fulfill(sdk)
+        await gate
+        await route.abort()
+    })
+    await page.goto('/loader.html')
+    const toggle = (name: string) => page.getByRole('button', { name }).click()
+    await toggle('first')
+    await toggle('second')
+    fail()
+    const events = page.getByRole('listitem')
+    await expect(events).toHaveText(['first Error', 'second Error'])
+    await toggle('second')
+    await toggle('second')
+    await expect(events).toHaveText(['first Error', 'second Error', 'first ready 0', 'second ready 0'])
+    await expect(page.locator('button:disabled')).toHaveCount(0)
+    expect(attempts).toBe(2)
+})
+
+test('a host failure before mount times out, then retries without deleting the host tag', async ({ page }) => {
+    await page.clock.install()
+    let attempts = 0
+    await page.route(sdkUrl, route => ++attempts === 1 ? route.abort() : route.fulfill(sdk))
+    await page.goto('/loader.html')
+    await page.evaluate(src => new Promise<void>(resolve => {
+        const tag = document.createElement('script')
+        tag.id = 'kakao-script'
+        tag.src = src
+        tag.onerror = () => resolve()
+        document.head.appendChild(tag)
+    }), sdkUrl)
+    const toggle = page.getByRole('button', { name: 'first' })
+    await toggle.click()
+    await page.clock.fastForward(16000)
+    await expect(page.getByRole('listitem')).toHaveText(['first Error'])
+    await toggle.click()
+    await toggle.click()
+    await expect(page.getByRole('listitem')).toHaveText(['first Error', 'first ready 0'])
+    await toggle.click()
+    await expect(page.locator('#kakao-script')).toHaveCount(1)
+    expect(attempts).toBe(2)
+})
+
+test('shares a protocol-relative host script on HTTP localhost', async ({ page }) => {
+    const load = await delaySdk(page)
+    let finish!: () => void
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    await page.route(sdkUrl.replace('https:', 'http:'), async route => {
+        await pending
+        await route.fulfill(sdk)
+    })
+    await page.evaluate(src => {
+        const tag = document.createElement('script')
+        tag.src = src
+        document.head.appendChild(tag)
+    }, sdkUrl.slice('https:'.length))
+    await page.getByRole('button', { name: 'first' }).click()
+    await expect(page.getByRole('button', { name: 'open' })).toBeDisabled()
+    finish()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+    load.release()
+    expect(load.requests()).toBe(0)
+})
+
+test('a retained request that finishes without a constructor can recover after unmount', async ({ page }) => {
+    let finish!: () => void
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    let attempts = 0
+    await page.route(sdkUrl, async route => {
+        if (++attempts > 1) return route.fulfill(sdk)
+        await pending
+        await route.fulfill({ ...sdk, body: 'window.kakao = {}' })
+    })
+    await page.goto('/loader.html?keep')
+    const first = page.getByRole('button', { name: 'first' })
+    await first.click()
+    await expect(page.locator('#kakao-script')).toHaveCount(1)
+    await first.click()
+    finish()
+    await expect(page.locator('#kakao-script')).toHaveCount(0)
+    await first.click()
+    await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
+})
