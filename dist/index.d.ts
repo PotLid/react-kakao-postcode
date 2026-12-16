@@ -100,6 +100,8 @@ export type ReactKakaoPostcodeHandle = {
     /** Dismiss the inline widget. The SDK owns popup windows. */
     close: () => void;
     retry: () => void;
+    /** Start a lazy SDK load without opening a popup or embed. */
+    preload: () => void;
 };
 export type UseKakaoPostcodeOptions = {
     onChange: (data: PostcodeCompleteData) => void;
@@ -111,6 +113,8 @@ export type UseKakaoPostcodeOptions = {
     postcodeOptions?: PostcodeOptions;
     openOptions?: PostcodeOpenOptions;
     mode?: 'embed' | 'popup';
+    /** Defer the SDK request until open or preload. Defaults to false. */
+    lazy?: boolean;
 };
 export type UseKakaoPostcodeResult = ReactKakaoPostcodeHandle & {
     /** Attach to an empty div when using embed mode. */

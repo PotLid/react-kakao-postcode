@@ -7,10 +7,12 @@ const params = new URLSearchParams(location.search)
 function Headless() {
     const [address, setAddress] = React.useState('')
     const [query, setQuery] = React.useState('판교역로')
-    const { open, close, retry, isLoading, isReady, error, embedRef } = useKakaoPostcode({
+    const { open, close, retry, preload, isLoading, isReady, error, embedRef } = useKakaoPostcode({
+        lazy: params.has('lazy'),
         mode: params.has('embed') ? 'embed' : undefined,
         onChange: data => setAddress(data.address),
-        openOptions: { q: 'default', autoClose: false },
+        openOptions: params.has('dynamic') ? (query === '판교역로' ? {} : { q: query, autoClose: false })
+            : { q: 'default', autoClose: false },
     })
     return (
         <section>
@@ -19,6 +21,7 @@ function Headless() {
             <button onClick={() => open({ q: query })}>find</button>
             <button onClick={() => open()}>defaults</button>
             <button onClick={close}>dismiss</button>
+            <button onClick={preload}>preload</button>
             <button onClick={retry}>retry</button>
             {params.has('embed') && <div ref={embedRef} />}
             <p>{address}</p>
@@ -40,6 +43,8 @@ function ScriptHarness() {
                     </button>
                     {mounted[name] && (
                         <ReactKakaoPostcode
+                            mode={params.has('popup') ? 'popup' : 'embed'}
+                            lazy={params.has('lazy')}
                             scriptId={params.get('id') ?? undefined}
                             onChange={() => undefined}
                             scriptOptions={{

@@ -23,7 +23,7 @@ function Headless({ usePostcode }) {
     assert.equal(search.isReady, false)
     assert.equal(typeof search.isLoading, 'boolean')
     assert.equal(search.error, null)
-    for (const method of ['open', 'close', 'retry']) assert.equal(typeof search[method], 'function')
+    for (const method of ['open', 'close', 'retry', 'preload']) assert.equal(typeof search[method], 'function')
     assert.ok(search.embedRef)
     return createElement('div', { ref: search.embedRef })
 }
