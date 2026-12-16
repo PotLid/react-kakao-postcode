@@ -254,3 +254,34 @@ test('a retained request that finishes without a constructor can recover after u
     await first.click()
     await expect(page.getByRole('listitem')).toHaveText(['first ready 0'])
 })
+
+test('a hook retry recovers the component without remounting either consumer', async ({ page }) => {
+    let attempts = 0
+    let fail!: () => void
+    const gate = new Promise<void>(resolve => { fail = resolve })
+    await page.route(sdkUrl, async route => {
+        if (++attempts > 1) return route.fulfill(sdk)
+        await gate
+        await route.abort()
+    })
+    await page.goto('/loader.html?hook', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'first' }).click()
+    await expect(page.locator('output')).toHaveText('loading')
+    fail()
+    await expect(page.locator('output')).toHaveText('error')
+    await page.getByText('retry').click()
+    await expect(page.locator('output')).toHaveText('ready')
+    await expect(page.getByRole('button', { name: 'open' })).toBeEnabled()
+    await expect(page.getByRole('listitem')).toHaveText(['first Error', 'first ready 0'])
+    expect(attempts).toBe(2)
+})
+
+test('default controls let the user retry without reloading the form', async ({ page }) => {
+    let attempts = 0
+    await page.route(sdkUrl, route => ++attempts === 1 ? route.abort() : route.fulfill(sdk))
+    await page.goto('/loader.html?defaultError')
+    await page.getByText('first').click()
+    await page.getByRole('button', { name: '다시 시도' }).click()
+    await expect(page.getByRole('button', { name: 'open' })).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+})

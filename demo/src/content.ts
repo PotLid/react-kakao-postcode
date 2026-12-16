@@ -154,11 +154,11 @@ export const copy: Record<Lang, {
 }> = {
   en: {
     tagline: 'A React wrapper around the Daum/Kakao Postcode widget',
-    intro: 'Search Korean addresses and postal codes in an embedded widget or a popup. Use the selected address in your React form.',
+    intro: 'Search Korean addresses and postal codes with the React component, or build your own controls with useKakaoPostcode.',
     installTitle: 'Installation',
     quickStartTitle: 'Quick start',
     playgroundTitle: 'Live playground',
-    playgroundIntro: 'Choose an example and select “open”. Try the custom trigger to fill a Korean delivery address and add apartment details.',
+    playgroundIntro: 'Try the custom trigger to fill a delivery address, or edit the search term in the headless hook example and open a popup.',
     apiTitle: 'API reference',
     apiIntro: 'Use postcodeOptions for the widget settings and openOptions for the initial search and popup behavior.',
     migrationTitle: 'Migrating from 1.x',
@@ -167,11 +167,11 @@ export const copy: Record<Lang, {
   },
   ko: {
     tagline: 'Daum/Kakao 우편번호 위젯을 감싼 React 컴포넌트',
-    intro: 'React에서 인라인 위젯이나 팝업으로 주소와 우편번호를 검색하고 선택한 주소를 폼에 입력할 수 있습니다.',
+    intro: 'React 컴포넌트로 주소와 우편번호를 검색하거나 useKakaoPostcode로 직접 검색 UI를 만들어 보세요.',
     installTitle: '설치',
     quickStartTitle: '빠른 시작',
     playgroundTitle: '라이브 플레이그라운드',
-    playgroundIntro: '예제 탭에서 “open” 또는 “주소 검색”을 눌러 카카오 우편번호 위젯을 사용해 보세요.',
+    playgroundIntro: '커스텀 트리거 탭에서 배송지를 입력하거나 헤드리스 훅 탭에서 검색어를 바꿔 팝업을 열어 보세요.',
     apiTitle: 'API 레퍼런스',
     apiIntro: 'postcodeOptions로 위젯을 설정하고 openOptions로 초기 검색어와 팝업 동작을 지정하세요.',
     migrationTitle: '1.x에서 마이그레이션',

@@ -37,6 +37,7 @@ function CustomRefScenario() {
         <section data-testid="scenario-ref">
             <ReactKakaoPostcode ref={ref} hideDefaultButtons onChange={(data) => setResult(data)} />
             <button data-testid="scenario-ref-trigger" onClick={() => ref.current && ref.current.open()}>custom open</button>
+            <button data-testid="scenario-ref-seed" onClick={() => ref.current?.open({ q: '판교', autoClose: false })}>seed</button>
             <button data-testid="scenario-ref-close" onClick={() => ref.current && ref.current.close()}>custom close</button>
             <pre data-testid="scenario-ref-result">{result ? JSON.stringify(result) : ''}</pre>
         </section>
