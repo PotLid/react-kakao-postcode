@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 (2026-12-16)
+
+- Show loading on demand and gesture-safe popup controls in English and Korean
+- Add lazy SDK loading, explicit preload and cancellable inline search
+
 ## 2.2.0 (2026-12-16)
 
 - Demonstrate headless popup search with the current query in English and Korean
