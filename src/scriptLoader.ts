@@ -77,11 +77,15 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
         if (!host) document.head.appendChild(script)
     }
 
-    return function useScript(id: string, options?: Options) {
+    return function useScript(id: string, options?: Options, lazy = false) {
         const latest = useLatest(options)
         const [result, setResult] = useState<Result>('loading')
+        const [requested, setRequested] = useState(!lazy)
+        const enabled = requested || !lazy
+        const preload = React.useCallback(() => setRequested(true), [])
 
         useEffect(() => {
+            if (!enabled) return
             function update(next: Result) {
                 setResult(next)
                 if (next === 'ready') latest.current?.callback?.()
@@ -107,11 +111,11 @@ export function createScriptLoader(src: string, getPostcode: () => unknown) {
                 owned = undefined
                 state = undefined
             }
-        }, [id, latest])
+        }, [id, latest, enabled])
 
         const retry = React.useCallback(() => {
-            if (state instanceof Error) start(id)
-        }, [id])
-        return { result, retry }
+            if (enabled && state instanceof Error) start(id)
+        }, [id, enabled])
+        return { result: enabled ? result : 'idle' as const, retry, preload }
     }
 }

@@ -116,6 +116,8 @@ export type ReactKakaoPostcodeHandle = {
     /** Dismiss the inline widget. The SDK owns popup windows. */
     close: () => void
     retry: () => void
+    /** Start a lazy SDK load without opening a popup or embed. */
+    preload: () => void
 }
 
 export type UseKakaoPostcodeOptions = {
@@ -128,6 +130,8 @@ export type UseKakaoPostcodeOptions = {
     postcodeOptions?: PostcodeOptions
     openOptions?: PostcodeOpenOptions
     mode?: 'embed' | 'popup'
+    /** Defer the SDK request until open or preload. Defaults to false. */
+    lazy?: boolean
 }
 
 export type UseKakaoPostcodeResult = ReactKakaoPostcodeHandle & {
@@ -177,9 +181,11 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
     const latest = useLatest(props)
     const area = React.useRef<HTMLDivElement | null>(null)
     const active = React.useRef<object | null>(null)
-    const { result, retry } = useScript(scriptId, scriptOptions)
+    const pending = React.useRef<PostcodeOpenOptions | null>(null)
+    const { result, retry, preload } = useScript(scriptId, scriptOptions, props.lazy)
 
     const close = React.useCallback(() => {
+        pending.current = null
         const target = area.current
         if (mode !== 'embed' || !target || !active.current) return
         active.current = null
@@ -199,13 +205,17 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
         active.current = null
     }, [mode, close])
 
-    const open = React.useCallback((overrides?: PostcodeOpenOptions) => {
+    const openWithOptions = React.useCallback((options: PostcodeOpenOptions) => {
         const target = mode === 'embed' ? area.current : null
         if (mode === 'embed' && (!target || active.current)) return
+        if (result === 'idle') preload()
         const Postcode = getPostcode()
-        if (!Postcode) return
-
-        const options = { ...latest.current.openOptions, ...overrides }
+        if (!Postcode) {
+            // Only inline search may open after the original user gesture ends.
+            if (target && latest.current.lazy && !(result instanceof Error)) pending.current = options
+            return
+        }
+        pending.current = null
         const scroll = window.scrollY
         // Multiple popup windows can remain open. Only embeds are exclusive.
         const session = active.current ?? {}
@@ -245,10 +255,20 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
             close()
             throw error
         }
-    }, [mode, close, latest])
+    }, [mode, close, latest, result, preload])
+
+    const open = React.useCallback((overrides?: PostcodeOpenOptions) => {
+        // Snapshot the full request at click time, even if defaults change during loading.
+        openWithOptions({ ...latest.current.openOptions, ...overrides })
+    }, [latest, openWithOptions])
+
+    React.useEffect(() => {
+        if (result instanceof Error) pending.current = null
+        if (result === 'ready' && pending.current) openWithOptions(pending.current)
+    }, [result, openWithOptions])
 
     return {
-        open, close, retry, embedRef,
+        open, close, retry, preload, embedRef,
         isReady: result === 'ready',
         isLoading: result === 'loading',
         error: result instanceof Error ? result : null,
@@ -257,15 +277,18 @@ export function useKakaoPostcode(props: UseKakaoPostcodeOptions): UseKakaoPostco
 
 const ReactKakaoPostcode: PostcodeComponent = React.forwardRef(
     function ReactKakaoPostcode({ className, mode = 'embed', hideDefaultButtons, ...props }, ref) {
-        const { open, close, retry, embedRef, isReady, error } = useKakaoPostcode({ ...props, mode })
-        React.useImperativeHandle(ref, () => ({ open, close, retry }), [open, close, retry])
+        const { open, close, retry, preload, embedRef, isReady, isLoading, error } = useKakaoPostcode({ ...props, mode })
+        const coldPopup = mode === 'popup' && !isReady && !isLoading && !error
+        React.useImperativeHandle(ref, () => ({ open, close, retry, preload }), [open, close, retry, preload])
 
         return (
             <div className={className}>
                 {mode === 'embed' && <div ref={embedRef} style={{ display: 'none' }} />}
                 {!hideDefaultButtons && (
                     <React.Fragment>
-                        <button type="button" disabled={!isReady} onClick={() => open()}>open</button>
+                        <button type="button" disabled={isLoading || !!error} onClick={coldPopup ? preload : () => open()}>
+                            {coldPopup ? 'load' : 'open'}
+                        </button>
                         {error && !props.scriptOptions?.onError && (
                             <span role="alert">
                                 우편번호 서비스를 불러오지 못했습니다.
